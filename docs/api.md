@@ -89,6 +89,69 @@ Event names: `stock.updated`, `slot.updated`, `ticket.status`, `order.paid`,
 A `: keepalive` comment is sent every 15 seconds so proxies do not drop an
 idle connection.
 
+## Catalogue (public)
+
+Reading the menu needs no session -- anybody can browse.
+
+### `GET /api/catalog/filters`
+The dietary flags (`veg`, `halal`) and allergens (`peanut`, `dairy`, `gluten`,
+`soy`, `shellfish`, `egg`) the catalogue understands.
+
+### `GET /api/catalog/canteens`
+Every active canteen with a summary of its stalls:
+
+```json
+[{
+  "id": 1, "name_en": "Hua-Ling", "name_zh": "華齡餐廳",
+  "desc_en": "...", "desc_zh": "...", "image_url": null,
+  "stalls": [{ "id": 1, "name_en": "...", "name_zh": "...",
+               "image_url": null, "is_open": true, "pause_orders": false }]
+}]
+```
+
+`is_open` is computed from the stall's opening hours (Taiwan time, UTC+8) and
+its pause switch.
+
+### `GET /api/catalog/stalls/{stall_id}`
+One stall with its opening hours. 404 when the stall does not exist.
+
+### `GET /api/catalog/stalls/{stall_id}/menu`
+The menu of one stall, grouped by category. Query parameters:
+
+| Parameter | Effect |
+| --- | --- |
+| `dietary` | comma separated flags the dish must have (`veg`, `halal`) |
+| `exclude_allergens` | comma separated allergens to leave out |
+| `available_only` | `true` hides sold-out dishes |
+| `search` | filters the dishes by name or description |
+
+Hidden dishes never appear here, and a category with nothing left in it is
+left out. A sold-out dish still appears, with `is_available: false`.
+
+```json
+[{
+  "id": 1, "name_en": "Dishes", "name_zh": "餐點",
+  "items": [{
+    "id": 1, "stall_id": 1, "category_id": 1,
+    "name_en": "Chicken Rice", "name_zh": "雞肉飯",
+    "desc_en": "", "desc_zh": "", "price_twd": 75, "image_url": null,
+    "stock_qty": null, "is_available": true,
+    "dietary_flags": ["veg"], "allergens": ["soy"],
+    "option_groups": [{
+      "id": 1, "name_en": "Spice", "name_zh": "辣度",
+      "selection_type": "single", "is_required": true,
+      "min_selections": 1, "max_selections": 1,
+      "choices": [{ "id": 1, "name_en": "Mild", "name_zh": "微辣",
+                    "price_delta_twd": 0, "is_default": true,
+                    "is_available": true }]
+    }]
+  }]
+}]
+```
+
+### `GET /api/catalog/search?q=chicken&limit=20`
+Searches every menu for a dish name. Hidden dishes are never returned.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.

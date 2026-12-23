@@ -21,6 +21,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
+from app.api.routers import catalog as catalog_router
 from app.api.routers import events as events_router
 from app.core import i18n
 from app.core.config import get_settings
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(auth_router.router)
     app.include_router(admin_router.router)
+    app.include_router(catalog_router.router)
     app.include_router(events_router.router)
 
     # --- Meta endpoints ----------------------------------------------------
