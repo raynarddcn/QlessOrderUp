@@ -48,6 +48,17 @@ require_vendor = require_role("vendor")
 require_consumer = require_role("consumer")
 
 
+def require_staff(user: User = Depends(get_current_user)) -> User:
+    """A vendor or an administrator.
+
+    The vendor endpoints are for people who run a stall; a consumer is
+    refused even when they are signed in.
+    """
+    if user.role not in {"vendor", "admin"}:
+        raise PermissionError_("This action is for vendors and administrators.")
+    return user
+
+
 def get_vendor_stall_ids(db: Session, user: User) -> list[int]:
     """The stalls a vendor account is allowed to manage."""
     from sqlalchemy import select

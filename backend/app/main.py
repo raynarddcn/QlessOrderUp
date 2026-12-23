@@ -23,6 +23,7 @@ from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
 from app.api.routers import catalog as catalog_router
 from app.api.routers import events as events_router
+from app.api.routers import vendor as vendor_router
 from app.core import i18n
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router.router)
     app.include_router(catalog_router.router)
     app.include_router(events_router.router)
+    app.include_router(vendor_router.router)
 
     # --- Meta endpoints ----------------------------------------------------
     @app.get("/api/health", tags=["meta"])

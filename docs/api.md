@@ -152,6 +152,78 @@ left out. A sold-out dish still appears, with `is_available: false`.
 ### `GET /api/catalog/search?q=chicken&limit=20`
 Searches every menu for a dish name. Hidden dishes are never returned.
 
+## Vendor (menu management)
+
+These endpoints need a **vendor** or **admin** session -- a consumer gets
+403. A vendor may only change the stalls they are a member of; an
+administrator may change any stall. Every change publishes a
+`menu.updated` event on the SSE stream.
+
+### `GET /api/vendor/stalls`
+The stalls this account may manage.
+
+### `GET /api/vendor/menu?stall_id=1`
+The menu of one of my stalls, grouped by category, **including the dishes I
+have hidden** -- the vendor has to see them to be able to bring them back.
+
+### `POST /api/vendor/menu-items` — 201
+```json
+{ "stall_id": 1, "name_en": "Braised Pork Rice", "name_zh": "滷肉飯",
+  "price_twd": 80, "desc_en": "", "desc_zh": "", "category_id": null,
+  "image_url": null, "stock_qty": null, "is_available": true,
+  "dietary_flags": [], "allergens": ["soy"] }
+```
+`stock_qty` is `null` for "unlimited".
+
+### `PATCH /api/vendor/menu-items/{id}`
+Change any of the fields above. Only the fields that are sent are changed.
+
+### `POST /api/vendor/menu-items/{id}/availability`
+`{"is_available": false}` -- the sold-out switch. This is what customers see
+change immediately.
+
+### `POST /api/vendor/menu-items/{id}/visibility`
+`{"is_hidden": true}` hides a dish, `{"is_hidden": false}` brings it back.
+Hiding is a soft delete: the row stays in the database so that past receipts
+still make sense.
+
+### `POST /api/vendor/menu-items/{id}/option-groups` — 201
+```json
+{ "menu_item_id": 3, "name_en": "Spice", "name_zh": "辣度",
+  "selection_type": "single", "is_required": true,
+  "min_selections": 1, "max_selections": 1, "sort_order": 0 }
+```
+
+The rules the server enforces (422 when broken):
+
+- a `single` group must have `max_selections` of exactly 1,
+- a required group must have `min_selections` of at least 1,
+- `max_selections` cannot be below `min_selections`.
+
+### `PATCH /api/vendor/option-groups/{id}`
+Change a group. The same rules are checked.
+
+### `DELETE /api/vendor/option-groups/{id}` — 204
+Removes the group and its choices.
+
+### `POST /api/vendor/option-groups/{id}/choices` — 201
+```json
+{ "name_en": "Fried Egg", "name_zh": "加蛋", "price_delta_twd": 15,
+  "is_default": false, "is_available": true, "sort_order": 0 }
+```
+
+### `PATCH /api/vendor/option-choices/{id}`
+### `DELETE /api/vendor/option-choices/{id}` — 204
+
+### `PATCH /api/vendor/stalls/{id}`
+```json
+{ "desc_en": "...", "desc_zh": "...", "pause_orders": true,
+  "hours": [{ "weekday": 0, "open_time": "11:30",
+              "close_time": "13:30", "is_closed": false }] }
+```
+`weekday` is 0 (Monday) to 6 (Sunday). A paused stall is no longer open and
+stops accepting orders.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.

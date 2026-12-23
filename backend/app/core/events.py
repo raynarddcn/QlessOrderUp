@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # Event names used across the app. Keeping them in one place stops typos from
 # silently breaking the live UI.
 EVENT_STOCK_UPDATED = "stock.updated"
+EVENT_MENU_UPDATED = "menu.updated"
 EVENT_SLOT_UPDATED = "slot.updated"
 EVENT_TICKET_STATUS = "ticket.status"
 EVENT_ORDER_PAID = "order.paid"
