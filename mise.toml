@@ -56,6 +56,10 @@ run = [".\\.venv\\Scripts\\python.exe scripts/check_google_oauth.py"]
 description = "Follow the app's own sign-in redirect and check what Google answers"
 run = [".\\.venv\\Scripts\\python.exe scripts/check_oauth_redirect.py"]
 
+[tasks.check-demo]
+description = "Smoke-test the catalogue and vendor menu flow against a running server"
+run = [".\\.venv\\Scripts\\python.exe scripts/check_demo_flow.py"]
+
 [tasks.check]
 description = "Run tests, type-check and the language-ratio check"
 depends = ["test", "typecheck", "ratio"]

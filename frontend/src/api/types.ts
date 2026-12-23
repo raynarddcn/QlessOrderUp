@@ -1,0 +1,144 @@
+/**
+ * The shapes the OrderUp API returns.
+ *
+ * They mirror the JSON in docs/api.md. Menu content is bilingual: the API
+ * sends both languages and the interface picks the one the visitor wants.
+ */
+
+export interface Choice {
+  id: number
+  name_en: string
+  name_zh: string
+  price_delta_twd: number
+  is_default: boolean
+  is_available: boolean
+}
+
+export interface OptionGroup {
+  id: number
+  name_en: string
+  name_zh: string
+  selection_type: 'single' | 'multiple'
+  is_required: boolean
+  min_selections: number
+  max_selections: number
+  choices: Choice[]
+}
+
+export interface MenuItem {
+  id: number
+  stall_id: number
+  category_id: number | null
+  name_en: string
+  name_zh: string
+  desc_en: string
+  desc_zh: string
+  price_twd: number
+  image_url: string | null
+  stock_qty: number | null
+  is_available: boolean
+  dietary_flags: string[]
+  allergens: string[]
+  option_groups: OptionGroup[]
+}
+
+export interface Category {
+  id: number | null
+  name_en: string
+  name_zh: string
+  items: MenuItem[]
+}
+
+export interface StallSummary {
+  id: number
+  name_en: string
+  name_zh: string
+  image_url: string | null
+  is_open: boolean
+  pause_orders: boolean
+}
+
+export interface Canteen {
+  id: number
+  name_en: string
+  name_zh: string
+  desc_en: string
+  desc_zh: string
+  image_url: string | null
+  stalls: StallSummary[]
+}
+
+export interface OpeningHour {
+  weekday: number
+  open_time: string
+  close_time: string
+  is_closed: boolean
+}
+
+export interface Stall {
+  id: number
+  canteen_id: number
+  canteen_name_en: string
+  canteen_name_zh: string
+  name_en: string
+  name_zh: string
+  desc_en: string
+  desc_zh: string
+  image_url: string | null
+  is_active: boolean
+  pause_orders: boolean
+  is_open: boolean
+  hours: OpeningHour[]
+}
+
+export interface SearchHit {
+  id: number
+  name_en: string
+  name_zh: string
+  price_twd: number
+  is_available: boolean
+  stall_id: number
+  stall_name_en: string
+  stall_name_zh: string
+  canteen_id: number
+}
+
+export interface FilterOptions {
+  dietary: string[]
+  allergens: string[]
+}
+
+/* --- Vendor side ------------------------------------------------------- */
+
+export interface VendorStall {
+  id: number
+  canteen_id: number
+  name_en: string
+  name_zh: string
+  is_active: boolean
+  pause_orders: boolean
+  slot_interval_minutes: number
+  slot_capacity: number
+  slot_horizon_days: number
+}
+
+export interface VendorChoice extends Choice {
+  sort_order: number
+}
+
+export interface VendorOptionGroup extends OptionGroup {
+  sort_order: number
+  choices: VendorChoice[]
+}
+
+export interface VendorMenuItem extends Omit<MenuItem, 'option_groups'> {
+  is_hidden: boolean
+  option_groups: VendorOptionGroup[]
+}
+
+export interface VendorCategory {
+  id: number | null
+  name_en: string
+  name_zh: string
+  items: VendorMenuItem[]
+}

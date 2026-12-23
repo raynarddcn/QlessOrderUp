@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSessionStore } from '@/stores/session'
@@ -9,6 +10,7 @@ import { useSessionStore } from '@/stores/session'
 const i18n = useI18nStore()
 const session = useSessionStore()
 const realtime = useRealtimeStore()
+const catalog = useCatalogStore()
 const router = useRouter()
 
 const homeFor = computed(() => {
@@ -27,12 +29,21 @@ async function signOut(): Promise<void> {
   await router.push('/signin')
 }
 
+// A vendor changes the menu; the customer view has to follow along.
+let stopListening: (() => void) | null = null
+
 onMounted(async () => {
   await i18n.load(i18n.lang)
   await session.loadConfig()
   await session.loadUser()
   realtime.connect()
+
+  stopListening = realtime.on((payload) => {
+    if (payload.event === 'menu.updated') void catalog.refresh()
+  })
 })
+
+onUnmounted(() => stopListening?.())
 </script>
 
 <template>
@@ -44,6 +55,24 @@ onMounted(async () => {
         </RouterLink>
 
         <nav class="flex items-center gap-3 text-sm">
+          <RouterLink to="/" class="hidden text-slate-600 hover:text-teal-700 sm:inline">
+            {{ i18n.t('nav.canteens') }}
+          </RouterLink>
+          <RouterLink
+            v-if="session.user?.role === 'vendor'"
+            to="/vendor"
+            class="hidden text-slate-600 hover:text-teal-700 sm:inline"
+          >
+            {{ i18n.t('vendor.menu') }}
+          </RouterLink>
+          <RouterLink
+            v-if="session.user?.role === 'admin'"
+            to="/admin"
+            class="hidden text-slate-600 hover:text-teal-700 sm:inline"
+          >
+            {{ i18n.t('nav.admin') }}
+          </RouterLink>
+
           <span
             class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
             :class="realtime.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'"
@@ -62,9 +91,7 @@ onMounted(async () => {
 
           <template v-if="session.user">
             <span class="hidden text-slate-500 sm:inline">{{ session.user.email }}</span>
-            <span
-              class="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700"
-            >
+            <span class="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
               {{ session.user.role }}
             </span>
             <button

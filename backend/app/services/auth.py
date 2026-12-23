@@ -154,9 +154,19 @@ def dev_sign_in(db: Session, email: str, role: str | None = None) -> User:
             role=role,
         )
         db.add(user)
+        db.flush()
     else:
         user.role = role
     user.last_login_at = utcnow()
+
+    # A vendor needs to be attached to the stall they were approved for,
+    # whichever way they signed in.
+    if role == ROLE_VENDOR:
+        application = db.scalar(
+            select(VendorApplication).where(VendorApplication.email == normalised)
+        )
+        _apply_vendor_membership(db, user, application)
+
     db.commit()
     db.refresh(user)
     return user

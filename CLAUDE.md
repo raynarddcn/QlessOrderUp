@@ -43,6 +43,7 @@ in `mise.toml` (Python 3.12, Node 22).
 | `mise run check` | test + typecheck + ratio |
 | `mise run check-oauth` | Verify the Google OAuth credentials against Google |
 | `mise run check-oauth-redirect` | Follow the sign-in redirect, check what Google answers |
+| `mise run check-demo` | Smoke-test the catalogue and vendor flow against a running server |
 
 ## Layout
 
@@ -107,12 +108,24 @@ later milestones depend on the schema being frozen.
 | --- | --- | --- |
 | M0 | Scaffold, mise environment, CI-style checks, GitHub | **done** |
 | M1 | SQLAlchemy schema (30 tables), Alembic migration, seed data, Google OAuth, dev-login, role routing, admin vendor approval | **done** |
-| M2 | Catalog browsing, vendor menu management, option groups, sold-out toggles | next |
-| M3 | Cart, 10-minute hold, LINE Pay sandbox, receipts, order history | |
+| M2 | Catalog browsing, vendor menu management, option groups, sold-out toggles | **done** |
+| M3 | Cart, 10-minute hold, LINE Pay sandbox, receipts, order history | next |
 | M4 | Vendor queue, cash mode, no-show rules, admin overrides | |
 | M5 | Multi-stall cart and per-stall tickets | |
 | M6 | Pickup time slots and live wait times | |
-| M7 | Group orders (團購), dietary filters, EN/CN across the whole UI | |
+| M7 | Group orders (團購), EN/CN across the whole UI | |
+
+### Where M2 left things
+
+- Reading the catalogue lives in `app/services/catalog.py`; the vendor side is
+  `app/services/menu.py`. Routers stay thin.
+- `menu_items.is_available` is the sold-out switch and `is_hidden` is the soft
+  delete. Only the vendor's own menu shows hidden dishes.
+- Every menu change publishes a `menu.updated` event on the stall, canteen and
+  public channels; the SPA listens for it and refreshes.
+- Opening hours are compared in Taiwan time (UTC+8, no daylight saving).
+- `scripts/check_demo_flow.py` (`mise run check-demo`) walks the whole flow
+  against a running server, including the live event.
 
 ### Where M1 left things
 

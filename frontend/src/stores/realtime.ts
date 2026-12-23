@@ -27,6 +27,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
 
   const EVENT_NAMES = [
     'stock.updated',
+    'menu.updated',
     'slot.updated',
     'ticket.status',
     'order.paid',

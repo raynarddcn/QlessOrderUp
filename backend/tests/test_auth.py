@@ -183,3 +183,19 @@ def test_admin_can_approve_a_vendor(client: TestClient, db: Session) -> None:
     # The approved address now signs in as a vendor.
     client.post("/api/auth/dev/login", json={"email": "chef@gapp.nthu.edu.tw"})
     assert client.get("/api/auth/me").json()["role"] == ROLE_VENDOR
+
+
+def test_demo_login_also_attaches_the_vendor_to_their_stall(
+    client: TestClient, db: Session
+) -> None:
+    """The demo login must behave exactly like the Google sign-in."""
+    stall = _make_stall(db)
+    db.add(
+        VendorApplication(email="chef@gapp.nthu.edu.tw", status="approved", stall_id=stall.id)
+    )
+    db.commit()
+
+    client.post("/api/auth/dev/login", json={"email": "chef@gapp.nthu.edu.tw"})
+    body = client.get("/api/auth/me").json()
+    assert body["role"] == ROLE_VENDOR
+    assert body["stall_ids"] == [stall.id]

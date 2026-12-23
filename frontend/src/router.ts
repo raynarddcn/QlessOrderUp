@@ -2,19 +2,23 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useSessionStore, type Role } from '@/stores/session'
 import AdminView from '@/views/AdminView.vue'
-import HomeView from '@/views/HomeView.vue'
+import CanteenListView from '@/views/CanteenListView.vue'
 import SignInView from '@/views/SignInView.vue'
-import VendorView from '@/views/VendorView.vue'
+import StallView from '@/views/StallView.vue'
+import StatusView from '@/views/StatusView.vue'
+import VendorMenuView from '@/views/VendorMenuView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'home', component: HomeView },
+    { path: '/', name: 'home', component: CanteenListView },
+    { path: '/stalls/:id', name: 'stall', component: StallView },
+    { path: '/status', name: 'status', component: StatusView },
     { path: '/signin', name: 'signin', component: SignInView },
     {
       path: '/vendor',
       name: 'vendor',
-      component: VendorView,
+      component: VendorMenuView,
       meta: { requiresRole: 'vendor' },
     },
     {

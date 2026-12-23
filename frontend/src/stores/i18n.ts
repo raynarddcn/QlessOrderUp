@@ -54,5 +54,10 @@ export const useI18nStore = defineStore('i18n', () => {
 
   const isZh = computed(() => lang.value === 'zh_TW')
 
-  return { lang, strings, t, load, setLang, isZh }
+  /** Pick the right language out of a bilingual record. */
+  function pick(nameEn: string, nameZh: string): string {
+    return lang.value === 'zh_TW' ? nameZh : nameEn
+  }
+
+  return { lang, strings, t, pick, load, setLang, isZh }
 })
