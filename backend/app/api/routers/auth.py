@@ -7,6 +7,10 @@ single-page app.
 
 from __future__ import annotations
 
+import logging
+from urllib.parse import quote
+
+from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -36,6 +40,7 @@ from app.services.auth import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 #: Where each role lands after signing in.
 ROLE_HOME = {
@@ -56,6 +61,18 @@ def _landing_url(role: str) -> str:
     settings = get_settings()
     path = ROLE_HOME.get(role, "/")
     return f"{settings.frontend_url}{path}"
+
+
+def _failure_redirect(error: Exception) -> RedirectResponse:
+    """Send the browser back to the sign-in page with the reason attached."""
+    settings = get_settings()
+    if isinstance(error, OAuthError):
+        detail = error.description or error.error or "unknown_error"
+    else:
+        detail = getattr(error, "message", None) or str(error)
+    return RedirectResponse(
+        url=f"{settings.frontend_url}/signin?error={quote(detail)}", status_code=302
+    )
 
 
 @router.get("/me")
@@ -101,10 +118,22 @@ async def google_callback(request: Request, db: Session = Depends(get_db)) -> Re
     if registry is None:
         raise AuthError("Google OAuth is not configured.")
 
-    token = await registry.google.authorize_access_token(request)
+    try:
+        token = await registry.google.authorize_access_token(request)
+    except OAuthError as error:
+        # A stale state, a replayed code or a declined consent screen all
+        # land here. Send the browser back to the sign-in page with the
+        # reason instead of showing an error page.
+        logger.warning("Google sign-in failed: %s", error)
+        return _failure_redirect(error)
+
     info = token.get("userinfo") or {}
     if not info:
-        userinfo = await registry.google.userinfo(token=token)
+        try:
+            userinfo = await registry.google.userinfo(token=token)
+        except OAuthError as error:  # pragma: no cover - network dependent
+            logger.warning("Could not read the Google profile: %s", error)
+            return _failure_redirect(error)
         info = dict(userinfo)
 
     profile = GoogleProfile(
@@ -113,7 +142,12 @@ async def google_callback(request: Request, db: Session = Depends(get_db)) -> Re
         email_verified=bool(info.get("email_verified", False)),
         name=str(info.get("name", "")),
     )
-    user = sign_in_with_google(db, profile)
+
+    try:
+        user = sign_in_with_google(db, profile)
+    except PermissionError_ as error:
+        logger.info("Rejected sign-in for %s", profile.email)
+        return _failure_redirect(error)
 
     record = create_session(db, user)
     response = RedirectResponse(url=_landing_url(user.role), status_code=302)

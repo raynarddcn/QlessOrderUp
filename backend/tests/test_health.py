@@ -51,3 +51,10 @@ def test_google_login_reports_missing_configuration(client: TestClient) -> None:
     response = client.get("/api/auth/google/login")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+def test_google_callback_reports_missing_configuration(client: TestClient) -> None:
+    """The callback must not raise a 500 when OAuth is not set up."""
+    response = client.get("/api/auth/google/callback?code=fake&state=fake")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"

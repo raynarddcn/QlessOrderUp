@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useI18nStore } from '@/stores/i18n'
 import { useSessionStore, type Role } from '@/stores/session'
@@ -8,10 +8,18 @@ import { useSessionStore, type Role } from '@/stores/session'
 const i18n = useI18nStore()
 const session = useSessionStore()
 const router = useRouter()
+const route = useRoute()
 
 const email = ref('student@gapp.nthu.edu.tw')
 const role = ref<Role>('consumer')
 const error = ref<string | null>(null)
+
+// The backend sends the browser back here with ?error=... when the Google
+// round trip fails (declined consent, a stale state, a rejected address).
+const oauthError = computed(() => {
+  const value = route.query.error
+  return typeof value === 'string' && value ? value : null
+})
 
 const landing: Record<Role, string> = {
   consumer: '/',
@@ -33,6 +41,13 @@ async function devSignIn(): Promise<void> {
 <template>
   <section class="mx-auto max-w-md space-y-6">
     <div class="card p-6">
+      <p
+        v-if="oauthError"
+        class="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+      >
+        Google sign-in did not complete: {{ oauthError }}
+      </p>
+
       <h1 class="text-xl font-semibold tracking-tight">{{ i18n.t('nav.signIn') }}</h1>
       <p class="mt-1 text-sm text-slate-600">
         Students and staff sign in with their NTHU account. Vendors use the address their
