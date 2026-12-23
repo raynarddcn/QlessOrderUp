@@ -1,0 +1,45 @@
+[tools]
+python = "3.12"
+node = "22"
+
+[env]
+_.path = ["{{config_root}}/.venv/Scripts", "{{config_root}}/frontend/node_modules/.bin"]
+
+[tasks.setup]
+description = "Create the venv, install backend + frontend dependencies, seed .env"
+run = ["python scripts/setup.py"]
+
+[tasks.dev]
+description = "Run the FastAPI server (8000) and the Vite dev server (5173)"
+run = ["python scripts/dev.py"]
+
+[tasks.dev-api]
+description = "Run FastAPI with autoreload on port 8000"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000"]
+
+[tasks.dev-web]
+description = "Run the Vite dev server on port 5173"
+run = ["cd frontend && npm run dev"]
+
+[tasks.build]
+description = "Build the SPA and copy it into backend/app/static for single-port demoing"
+run = [
+  "cd frontend && npm run build",
+  "powershell -NoProfile -Command \"Copy-Item -Recurse -Force frontend/dist backend/app/static\"",
+]
+
+[tasks.test]
+description = "Run the backend pytest suite"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m pytest -q"]
+
+[tasks.typecheck]
+description = "Type-check the Vue frontend"
+run = ["cd frontend && npm run typecheck"]
+
+[tasks.ratio]
+description = "Check that Python stays above 50% of repository bytes (Linguist rules)"
+run = ["python scripts/check_language_ratio.py"]
+
+[tasks.check]
+description = "Run tests, type-check and the language-ratio check"
+depends = ["test", "typecheck", "ratio"]

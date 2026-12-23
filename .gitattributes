@@ -1,0 +1,22 @@
+# Normalise line endings so the repository is identical on every platform.
+* text=auto
+
+# Keep the GitHub Linguist byte split favourable to Python.
+# Lock files, build output and minified assets are not "our code" -- excluding
+# them keeps the >50% Python requirement from being diluted by tooling bytes.
+
+package-lock.json      linguist-vendored
+pnpm-lock.yaml         linguist-vendored
+yarn.lock              linguist-vendored
+bun.lockb              linguist-vendored
+
+frontend/dist/**       linguist-vendored
+backend/app/static/**  linguist-vendored
+**/*.min.js            linguist-vendored
+**/*.min.css           linguist-vendored
+**/*.svg               linguist-vendored
+**/*.woff              linguist-vendored
+**/*.woff2             linguist-vendored
+
+# Documentation is prose, not code -- keep it out of the language statistics.
+*.md                   linguist-documentation

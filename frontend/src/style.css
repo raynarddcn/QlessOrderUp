@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+
+/* Small design tokens shared by every screen. Keeping them here (instead of
+   in a component library) keeps the JavaScript payload tiny. */
+:root {
+  --brand: #0f766e;
+  --brand-dark: #115e59;
+  color-scheme: light;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Noto Sans TC',
+    'Microsoft JhengHei',
+    sans-serif;
+}
+
+.card {
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+}

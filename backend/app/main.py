@@ -1,0 +1,144 @@
+"""OrderUp FastAPI application.
+
+The app serves both the JSON API and (once the frontend has been built) the
+compiled Vue single-page app, so that a demo only needs one process and one
+URL.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.routers import auth as auth_router
+from app.api.routers import events as events_router
+from app.core import i18n
+from app.core.config import get_settings
+from app.core.errors import register_error_handlers
+from app.core.events import broker
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-8s %(name)s: %(message)s")
+logger = logging.getLogger("orderup")
+
+# backend/app/main.py -> backend/app/static
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+INDEX_HTML = STATIC_DIR / "index.html"
+
+# Origins the Vite dev server may call the API from.
+DEV_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Bind the event broker to the running loop before serving traffic."""
+    broker.bind_loop(asyncio.get_running_loop())
+    logger.info("OrderUp API ready")
+    yield
+
+
+def create_app() -> FastAPI:
+    """Build and configure the FastAPI application."""
+    settings = get_settings()
+
+    app = FastAPI(
+        title="OrderUp API",
+        version="0.1.0",
+        description="Backend for the OrderUp NTHU canteen preorder app.",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=DEV_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_error_handlers(app)
+    app.include_router(auth_router.router)
+    app.include_router(events_router.router)
+
+    # --- Meta endpoints ----------------------------------------------------
+    @app.get("/api/health", tags=["meta"])
+    def health() -> dict:
+        """Liveness probe used by the tunnel and by the test suite."""
+        return {
+            "status": "ok",
+            "app": "OrderUp",
+            "env": settings.env,
+            "google_oauth_configured": settings.google_oauth_configured,
+            "line_pay_configured": settings.line_pay_configured,
+            "dev_login_enabled": settings.dev_login_enabled,
+        }
+
+    @app.get("/api/config", tags=["meta"])
+    def public_config() -> dict:
+        """Configuration the SPA is allowed to know about."""
+        return {
+            "app_name": "OrderUp",
+            "supported_langs": list(i18n.SUPPORTED_LANGS),
+            "dev_login_enabled": settings.dev_login_enabled,
+            "google_oauth_configured": settings.google_oauth_configured,
+            "cash_spending_cap_twd": settings.cash_spending_cap_twd,
+            "max_unpaid_cash_orders": settings.max_unpaid_cash_orders,
+        }
+
+    @app.get("/api/i18n/{lang}", tags=["meta"])
+    def i18n_bundle(lang: str) -> dict:
+        """Return the UI strings for one language."""
+        return i18n.strings(lang)
+
+    # --- Static SPA --------------------------------------------------------
+    if STATIC_DIR.exists():
+        assets_dir = STATIC_DIR / "assets"
+        if assets_dir.exists():
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def spa(full_path: str):
+            """Serve the single-page app, letting the client router handle paths."""
+            if full_path.startswith("api/"):
+                return JSONResponse(
+                    status_code=404,
+                    content={"error": {"code": "not_found", "message": "Unknown API route."}},
+                )
+            candidate = (STATIC_DIR / full_path).resolve()
+            if full_path and candidate.is_file() and STATIC_DIR.resolve() in candidate.parents:
+                return FileResponse(candidate)
+            if INDEX_HTML.exists():
+                return FileResponse(INDEX_HTML)
+            return JSONResponse(
+                status_code=404,
+                content={
+                    "error": {
+                        "code": "spa_not_built",
+                        "message": "Frontend build missing. Run `mise run build`.",
+                    }
+                },
+            )
+    else:
+        @app.get("/", include_in_schema=False)
+        def root() -> dict:
+            return {
+                "app": "OrderUp",
+                "message": "API is running. The frontend build is not present yet.",
+                "docs": "/docs",
+            }
+
+    return app
+
+
+app = create_app()
