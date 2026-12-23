@@ -21,6 +21,12 @@ os.environ["DEV_LOGIN_ENABLED"] = "true"
 os.environ["ADMIN_EMAILS"] = "boss@test.local"
 os.environ["CONSUMER_EMAIL_DOMAINS"] = "gapp.nthu.edu.tw"
 
+# Never let the developer's own .env leak into the tests: the Google
+# credentials are cleared so the sign-in endpoints stay offline and the
+# configuration branches can be exercised.
+os.environ["GOOGLE_CLIENT_ID"] = ""
+os.environ["GOOGLE_CLIENT_SECRET"] = ""
+
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 

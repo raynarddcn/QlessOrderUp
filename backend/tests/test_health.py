@@ -36,3 +36,18 @@ def test_unknown_api_route_returns_json_not_the_spa(client: TestClient) -> None:
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+def test_session_middleware_is_installed() -> None:
+    """Authlib needs the Starlette session to keep the OAuth state."""
+    from app.main import app
+
+    installed = [middleware.cls.__name__ for middleware in app.user_middleware]
+    assert "SessionMiddleware" in installed
+
+
+def test_google_login_reports_missing_configuration(client: TestClient) -> None:
+    """Without credentials the endpoint must explain itself, not crash."""
+    response = client.get("/api/auth/google/login")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"

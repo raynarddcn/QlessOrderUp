@@ -55,7 +55,7 @@ class DevLoginRequest(BaseModel):
 def _landing_url(role: str) -> str:
     settings = get_settings()
     path = ROLE_HOME.get(role, "/")
-    return f"{settings.frontend_base_url.rstrip('/')}{path}"
+    return f"{settings.frontend_url}{path}"
 
 
 @router.get("/me")

@@ -63,6 +63,46 @@ Copy `.env.example` to `.env` (the setup task does this for you) and fill in:
 | `mise run typecheck` | Vue type-check |
 | `mise run ratio` | Check Python is still above 50% of repository bytes |
 | `mise run check` | All of the above checks |
+| `mise run check-oauth` | Verify the Google OAuth credentials against Google |
+| `mise run check-oauth-redirect` | Follow the sign-in redirect and check Google's answer |
+
+### Setting up Google sign-in
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create an
+   **OAuth client ID** of type *Web application*.
+2. Add this **authorised redirect URI**:
+
+   ```
+   http://localhost:8000/api/auth/google/callback
+   ```
+
+   Add the tunnel URL as well when demoing from a phone
+   (`https://<your-tunnel>/api/auth/google/callback`).
+3. Put the client id and secret in `.env`:
+
+   ```
+   GOOGLE_CLIENT_ID=xxxxx.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=xxxxx
+   ```
+
+4. Check the wiring:
+
+   ```
+   mise run check-oauth              # are the credentials accepted by Google?
+   mise run check-oauth-redirect     # does the sign-in redirect work end to end?
+   ```
+
+   The first script never prints the secret. The second follows the app's own
+   redirect and reports whether Google accepts it.
+5. While the client is in **Testing** mode, only accounts listed under
+   *Test users* in the console can sign in. Add your own account there
+   first — this is the single most common reason a real NTHU account is
+   rejected.
+
+`PUBLIC_BASE_URL` must match the address the browser uses, because it is
+what the redirect URI is built from. `FRONTEND_BASE_URL` is where the browser
+is sent after signing in; leave it empty for the single-port demo, and set it
+to `http://localhost:5173` when running the Vite dev server.
 
 ## Demoing on a phone
 

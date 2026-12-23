@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> backend/app/core -> backend/app -> backend
@@ -35,7 +36,10 @@ class Settings(BaseSettings):
     session_secret: str = "dev-only-insecure-secret"
     session_max_age_seconds: int = 60 * 60 * 12
     public_base_url: str = "http://localhost:8000"
-    frontend_base_url: str = "http://localhost:5173"
+    # Where the browser is sent after signing in. Leave it empty for the
+    # single-port demo (the SPA is served by FastAPI itself, so the API URL is
+    # the right one); set it to the Vite dev server when developing that way.
+    frontend_base_url: str = ""
 
     # --- Google OAuth -----------------------------------------------------
     google_client_id: str = ""
@@ -61,9 +65,30 @@ class Settings(BaseSettings):
     max_unpaid_cash_orders: int = 1
 
     # --- Derived helpers --------------------------------------------------
+    @field_validator("database_url")
+    @classmethod
+    def _resolve_sqlite_path(cls, value: str) -> str:
+        """Anchor a relative SQLite path to the backend directory.
+
+        Without this, the database file would depend on the directory the
+        server happened to be started from.
+        """
+        prefix = "sqlite:///"
+        if not value.startswith(prefix):
+            return value
+        path = value[len(prefix) :]
+        if path in ("", ":memory:") or path.startswith("/"):
+            return value
+        return f"{prefix}{(BACKEND_DIR / path).resolve().as_posix()}"
+
     @property
     def is_production(self) -> bool:
         return self.env.strip().lower() == "production"
+
+    @property
+    def frontend_url(self) -> str:
+        """The URL of the single-page app (falls back to the API's own URL)."""
+        return (self.frontend_base_url or self.public_base_url).rstrip("/")
 
     @property
     def admin_email_set(self) -> set[str]:

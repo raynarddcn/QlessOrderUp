@@ -48,6 +48,14 @@ run = ["cd frontend && npm run typecheck"]
 description = "Check that Python stays above 50% of repository bytes (Linguist rules)"
 run = ["python scripts/check_language_ratio.py"]
 
+[tasks.check-oauth]
+description = "Verify the Google OAuth configuration against Google's endpoints"
+run = [".\\.venv\\Scripts\\python.exe scripts/check_google_oauth.py"]
+
+[tasks.check-oauth-redirect]
+description = "Follow the app's own sign-in redirect and check what Google answers"
+run = [".\\.venv\\Scripts\\python.exe scripts/check_oauth_redirect.py"]
+
 [tasks.check]
 description = "Run tests, type-check and the language-ratio check"
 depends = ["test", "typecheck", "ratio"]

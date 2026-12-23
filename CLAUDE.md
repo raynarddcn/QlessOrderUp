@@ -41,6 +41,8 @@ in `mise.toml` (Python 3.12, Node 22).
 | `mise run typecheck` | Type-check the Vue frontend (`vue-tsc`) |
 | `mise run ratio` | Verify Python is still above 50% of the repository bytes |
 | `mise run check` | test + typecheck + ratio |
+| `mise run check-oauth` | Verify the Google OAuth credentials against Google |
+| `mise run check-oauth-redirect` | Follow the sign-in redirect, check what Google answers |
 
 ## Layout
 
@@ -88,6 +90,13 @@ docs/                  schema.md, api.md, linepay-sandbox.md, demo-runbook.md
 - **Errors use the app envelope**: raise `AppError` subclasses from
   `app/core/errors.py` (`NotFoundError`, `ValidationError`,
   `PermissionError_`, `AuthError`, `ConflictError`, `PaymentError`).
+- **Starlette's `SessionMiddleware` must stay installed.** Authlib keeps the
+  OAuth state and PKCE verifier in the Starlette session; without the
+  middleware the sign-in endpoint fails with an assertion error. There is a
+  test guarding this.
+- **The tests are hermetic**: `backend/tests/conftest.py` clears the Google
+  credentials and points the app at a temporary database, so a developer's
+  own `.env` can never change the result of the suite.
 
 ## Build order
 

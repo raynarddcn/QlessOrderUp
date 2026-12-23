@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
@@ -67,6 +68,17 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    # Authlib stores the OAuth state and PKCE verifier in the Starlette
+    # session. This cookie is short-lived and separate from our own session
+    # cookie, which lives in the database.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret,
+        session_cookie="orderup_oauth_state",
+        max_age=600,
+        same_site="lax",
+        https_only=settings.public_base_url.startswith("https://"),
     )
     register_error_handlers(app)
     app.include_router(auth_router.router)
