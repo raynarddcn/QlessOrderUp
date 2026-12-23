@@ -1,0 +1,185 @@
+"""Role routing and session tests.
+
+The project spec defines four outcomes for a sign-in attempt:
+
+1. an approved vendor address  -> vendor
+2. an address in ``ADMIN_EMAILS`` -> administrator
+3. a verified consumer address -> consumer
+4. anything else                -> rejected
+"""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core.errors import PermissionError_
+from app.models.catalog import Stall
+from app.models.user import StallMember, User, VendorApplication
+from app.services.auth import (
+    ROLE_ADMIN,
+    ROLE_CONSUMER,
+    ROLE_VENDOR,
+    GoogleProfile,
+    resolve_role,
+    sign_in_with_google,
+)
+
+
+def _make_stall(db: Session, name: str = "Test Stall") -> Stall:
+    """A stall to hang a vendor application on."""
+    from app.models.catalog import Canteen
+
+    canteen = Canteen(name_en="Test Canteen", name_zh="測試餐廳")
+    db.add(canteen)
+    db.flush()
+    stall = Stall(canteen_id=canteen.id, name_en=name, name_zh="測試攤販")
+    db.add(stall)
+    db.commit()
+    db.refresh(stall)
+    return stall
+
+
+# --- Role resolution ------------------------------------------------------
+
+
+def test_approved_vendor_address_becomes_vendor(db: Session) -> None:
+    stall = _make_stall(db)
+    db.add(
+        VendorApplication(email="chef@gapp.nthu.edu.tw", status="approved", stall_id=stall.id)
+    )
+    db.commit()
+
+    assert resolve_role(db, "chef@gapp.nthu.edu.tw", True) == ROLE_VENDOR
+
+
+def test_pending_vendor_application_is_not_a_vendor(db: Session) -> None:
+    db.add(VendorApplication(email="waiting@gapp.nthu.edu.tw", status="pending"))
+    db.commit()
+
+    # Falls through to the consumer rule, because the address is a NTHU one.
+    assert resolve_role(db, "waiting@gapp.nthu.edu.tw", True) == ROLE_CONSUMER
+
+
+def test_admin_email_becomes_admin(db: Session) -> None:
+    assert resolve_role(db, "boss@test.local", True) == ROLE_ADMIN
+
+
+def test_verified_consumer_domain_becomes_consumer(db: Session) -> None:
+    assert resolve_role(db, "student@gapp.nthu.edu.tw", True) == ROLE_CONSUMER
+
+
+def test_unverified_consumer_address_is_rejected(db: Session) -> None:
+    assert resolve_role(db, "student@gapp.nthu.edu.tw", False) is None
+
+
+def test_unknown_domain_is_rejected(db: Session) -> None:
+    assert resolve_role(db, "stranger@gmail.com", True) is None
+
+
+# --- Sign-in --------------------------------------------------------------
+
+
+def test_google_sign_in_creates_a_consumer(db: Session) -> None:
+    user = sign_in_with_google(
+        db, GoogleProfile(sub="123", email="student@gapp.nthu.edu.tw", email_verified=True)
+    )
+    assert user.role == ROLE_CONSUMER
+    assert user.google_sub == "123"
+
+
+def test_google_sign_in_creates_a_vendor_and_assigns_the_stall(db: Session) -> None:
+    stall = _make_stall(db)
+    db.add(
+        VendorApplication(email="chef@gapp.nthu.edu.tw", status="approved", stall_id=stall.id)
+    )
+    db.commit()
+
+    user = sign_in_with_google(
+        db, GoogleProfile(sub="chef-1", email="chef@gapp.nthu.edu.tw", email_verified=True)
+    )
+    assert user.role == ROLE_VENDOR
+
+    membership = db.query(StallMember).filter_by(user_id=user.id).one()
+    assert membership.stall_id == stall.id
+
+
+def test_google_sign_in_rejects_an_unknown_address(db: Session) -> None:
+    try:
+        sign_in_with_google(
+            db, GoogleProfile(sub="999", email="stranger@gmail.com", email_verified=True)
+        )
+    except PermissionError_ as error:
+        assert error.status_code == 403
+    else:  # pragma: no cover - the call must raise
+        raise AssertionError("An unknown address must be rejected")
+
+
+def test_signing_in_twice_reuses_the_same_account(db: Session) -> None:
+    first = sign_in_with_google(
+        db, GoogleProfile(sub="123", email="student@gapp.nthu.edu.tw", email_verified=True)
+    )
+    second = sign_in_with_google(
+        db, GoogleProfile(sub="123", email="student@gapp.nthu.edu.tw", email_verified=True)
+    )
+    assert first.id == second.id
+    assert db.query(User).filter_by(email="student@gapp.nthu.edu.tw").count() == 1
+
+
+# --- The HTTP layer -------------------------------------------------------
+
+
+def test_dev_login_sets_a_session_cookie(client: TestClient) -> None:
+    response = client.post(
+        "/api/auth/dev/login", json={"email": "student@gapp.nthu.edu.tw", "role": "consumer"}
+    )
+    assert response.status_code == 204
+    assert "orderup_session" in response.cookies
+
+
+def test_me_returns_the_signed_in_user(client: TestClient) -> None:
+    client.post("/api/auth/dev/login", json={"email": "student@gapp.nthu.edu.tw"})
+    body = client.get("/api/auth/me").json()
+    assert body["email"] == "student@gapp.nthu.edu.tw"
+    assert body["role"] == ROLE_CONSUMER
+
+
+def test_me_without_a_session_is_unauthorized(client: TestClient) -> None:
+    response = client.get("/api/auth/me")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"
+
+
+def test_logout_ends_the_session(client: TestClient) -> None:
+    client.post("/api/auth/dev/login", json={"email": "student@gapp.nthu.edu.tw"})
+    assert client.get("/api/auth/me").status_code == 200
+
+    client.post("/api/auth/logout")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_admin_endpoints_are_closed_to_consumers(client: TestClient) -> None:
+    client.post("/api/auth/dev/login", json={"email": "student@gapp.nthu.edu.tw"})
+    response = client.get("/api/admin/users")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+
+
+def test_admin_can_approve_a_vendor(client: TestClient, db: Session) -> None:
+    client.post("/api/auth/dev/login", json={"email": "boss@test.local", "role": "admin"})
+
+    created = client.post(
+        "/api/admin/vendor-applications", json={"email": "chef@gapp.nthu.edu.tw"}
+    )
+    assert created.status_code == 201
+    application_id = created.json()["id"]
+
+    approved = client.patch(
+        f"/api/admin/vendor-applications/{application_id}", json={"status": "approved"}
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
+
+    # The approved address now signs in as a vendor.
+    client.post("/api/auth/dev/login", json={"email": "chef@gapp.nthu.edu.tw"})
+    assert client.get("/api/auth/me").json()["role"] == ROLE_VENDOR

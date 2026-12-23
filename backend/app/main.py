@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
 from app.api.routers import events as events_router
 from app.core import i18n
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(auth_router.router)
+    app.include_router(admin_router.router)
     app.include_router(events_router.router)
 
     # --- Meta endpoints ----------------------------------------------------

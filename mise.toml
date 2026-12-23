@@ -9,6 +9,14 @@ _.path = ["{{config_root}}/.venv/Scripts", "{{config_root}}/frontend/node_module
 description = "Create the venv, install backend + frontend dependencies, seed .env"
 run = ["python scripts/setup.py"]
 
+[tasks.seed]
+description = "Apply database migrations and insert the starter catalogue"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed"]
+
+[tasks.migrate]
+description = "Apply database migrations only"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m alembic upgrade head"]
+
 [tasks.dev]
 description = "Run the FastAPI server (8000) and the Vite dev server (5173)"
 run = ["python scripts/dev.py"]

@@ -33,6 +33,8 @@ in `mise.toml` (Python 3.12, Node 22).
 | --- | --- |
 | `mise install` | Install the pinned Python and Node versions |
 | `mise run setup` | Create `.venv`, install backend + frontend dependencies, seed `.env` |
+| `mise run migrate` | Apply the database migrations |
+| `mise run seed` | Apply migrations and insert the starter catalogue |
 | `mise run dev` | Run FastAPI (:8000) and the Vite dev server (:5173) |
 | `mise run build` | Build the SPA into `backend/app/static` for single-port demoing |
 | `mise run test` | Run the backend pytest suite |
@@ -95,13 +97,27 @@ later milestones depend on the schema being frozen.
 | Milestone | Contents | Status |
 | --- | --- | --- |
 | M0 | Scaffold, mise environment, CI-style checks, GitHub | **done** |
-| M1 | SQLAlchemy schema, Alembic migration, seed data, Google OAuth, dev-login, role routing | next |
-| M2 | Catalog browsing, vendor menu management, option groups, sold-out toggles | |
+| M1 | SQLAlchemy schema (30 tables), Alembic migration, seed data, Google OAuth, dev-login, role routing, admin vendor approval | **done** |
+| M2 | Catalog browsing, vendor menu management, option groups, sold-out toggles | next |
 | M3 | Cart, 10-minute hold, LINE Pay sandbox, receipts, order history | |
 | M4 | Vendor queue, cash mode, no-show rules, admin overrides | |
 | M5 | Multi-stall cart and per-stall tickets | |
 | M6 | Pickup time slots and live wait times | |
 | M7 | Group orders (團購), dietary filters, EN/CN across the whole UI | |
+
+### Where M1 left things
+
+- The schema lives in `backend/app/models/` (one module per area) and the
+  migration in `backend/alembic/versions/`. Change the model, then run
+  `alembic revision --autogenerate` from `backend/`.
+- Role rules are in `backend/app/services/auth.py` — `resolve_role()` decides
+  vendor / admin / consumer / rejected from the email address and the vendor
+  whitelist. It is used by both the Google flow and the demo login.
+- The seeded catalogue (3 canteens, 7 stalls, 21 dishes with option groups)
+  comes from `backend/app/db/seed.py`; it is safe to run repeatedly.
+- `DEV_LOGIN_ENABLED=true` (local `.env` only) exposes
+  `POST /api/auth/dev/login`, which is how the demo works while Google
+  OAuth is still unverified.
 
 ## Where to look
 

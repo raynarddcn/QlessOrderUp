@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     session_secret: str = "dev-only-insecure-secret"
     session_max_age_seconds: int = 60 * 60 * 12
     public_base_url: str = "http://localhost:8000"
+    frontend_base_url: str = "http://localhost:5173"
 
     # --- Google OAuth -----------------------------------------------------
     google_client_id: str = ""
