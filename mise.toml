@@ -72,6 +72,10 @@ run = [".\\.venv\\Scripts\\python.exe scripts/check_oauth_redirect.py"]
 description = "Smoke-test the catalogue and vendor menu flow against a running server"
 run = [".\\.venv\\Scripts\\python.exe scripts/check_demo_flow.py"]
 
+[tasks.check-linepay]
+description = "Verify the LINE Pay sandbox credentials against the live sandbox"
+run = [".\\.venv\\Scripts\\python.exe scripts/check_linepay.py"]
+
 [tasks.check]
 description = "Run tests, type-check and the language-ratio check"
 depends = ["test", "test:frontend", "typecheck", "ratio"]

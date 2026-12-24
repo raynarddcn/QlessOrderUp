@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     line_pay_channel_id: str = ""
     line_pay_channel_secret: str = ""
     line_pay_api_base: str = "https://sandbox-api-pay.line.me"
-    line_pay_api_generation: str = "classic"  # "classic" | "new"
+    line_pay_api_generation: str = "new"  # "new" -- verified against the sandbox
 
     # --- Access control ---------------------------------------------------
     admin_emails: str = ""

@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -23,6 +23,8 @@ from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
 from app.api.routers import catalog as catalog_router
 from app.api.routers import events as events_router
+from app.api.routers import orders as orders_router
+from app.api.routers import payments as payments_router
 from app.api.routers import vendor as vendor_router
 from app.core import i18n
 from app.core.config import get_settings
@@ -61,10 +63,33 @@ class ImmutableStaticFiles(StaticFiles):
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Bind the event broker to the running loop before serving traffic."""
+    """Bind the event broker to the running loop and sweep the expired holds."""
     broker.bind_loop(asyncio.get_running_loop())
+
+    sweeper = asyncio.create_task(_expire_holds_forever())
     logger.info("OrderUp API ready")
-    yield
+    try:
+        yield
+    finally:
+        sweeper.cancel()
+        with suppress(asyncio.CancelledError):
+            await sweeper
+
+
+async def _expire_holds_forever() -> None:
+    """Release the holds that have run out, every half minute."""
+    from app.db.session import session_scope
+    from app.services.hold import expire_holds
+
+    while True:
+        await asyncio.sleep(30)
+        try:
+            with session_scope() as db:
+                released = expire_holds(db)
+            if released:
+                logger.info("Released %s expired hold(s)", released)
+        except Exception:  # noqa: BLE001 - the sweeper must not die
+            logger.exception("The hold sweeper failed")
 
 
 def create_app() -> FastAPI:
@@ -101,6 +126,8 @@ def create_app() -> FastAPI:
     app.include_router(admin_router.router)
     app.include_router(catalog_router.router)
     app.include_router(events_router.router)
+    app.include_router(orders_router.router)
+    app.include_router(payments_router.router)
     app.include_router(vendor_router.router)
 
     # --- Meta endpoints ----------------------------------------------------

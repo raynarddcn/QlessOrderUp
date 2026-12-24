@@ -19,7 +19,7 @@ from app.schemas.catalog import (
     SearchHitOut,
     StallOut,
 )
-from app.services import catalog
+from app.services import catalog, slot as slot_service
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
@@ -78,6 +78,15 @@ def stall_menu(
         available_only=available_only,
         search=search,
     )
+
+
+@router.get("/stalls/{stall_id}/slots")
+def stall_slots(stall_id: int, db: Session = Depends(get_db)) -> list[dict]:
+    """The pickup times a customer can choose for this stall."""
+    stall = db.get(Stall, stall_id)
+    if stall is None:
+        raise NotFoundError("That stall does not exist.")
+    return slot_service.available_slots(db, stall)
 
 
 @router.get("/search", response_model=list[SearchHitOut])

@@ -17,7 +17,13 @@ from app.db.session import get_db
 from app.db.types import utcnow
 from app.models.support import AuditLog
 from app.models.user import User, VendorApplication
-from app.services import audit
+from app.schemas.admin import (
+    CanteenCreate,
+    CanteenUpdate,
+    StallCreate,
+    StallUpdate,
+)
+from app.services import audit, canteens
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -143,8 +149,116 @@ def list_users(db: Session = Depends(get_db)) -> list[dict]:
     ]
 
 
+@router.get("/canteens")
+def list_canteens(db: Session = Depends(get_db)) -> list[dict]:
+    """Every canteen, with its stalls -- for the catalogue screen."""
+    return canteens.list_canteens(db)
+
+
+@router.post("/canteens", status_code=201)
+def create_canteen(
+    payload: CanteenCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Add a canteen."""
+    canteen = canteens.create_canteen(db, payload.model_dump())
+    audit.record(
+        db,
+        admin.id,
+        "canteen.created",
+        target_type="canteen",
+        target_id=canteen.id,
+        detail={"name_en": canteen.name_en},
+    )
+    return {
+        "id": canteen.id,
+        "name_en": canteen.name_en,
+        "name_zh": canteen.name_zh,
+        "is_active": canteen.is_active,
+    }
+
+
+@router.patch("/canteens/{canteen_id}")
+def update_canteen(
+    canteen_id: int,
+    payload: CanteenUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Change a canteen."""
+    canteen = canteens.update_canteen(db, canteen_id, payload.model_dump(exclude_unset=True))
+    audit.record(
+        db,
+        admin.id,
+        "canteen.updated",
+        target_type="canteen",
+        target_id=canteen.id,
+        detail={"name_en": canteen.name_en},
+    )
+    return {
+        "id": canteen.id,
+        "name_en": canteen.name_en,
+        "name_zh": canteen.name_zh,
+        "is_active": canteen.is_active,
+    }
+
+
+@router.post("/stalls", status_code=201)
+def create_stall(
+    payload: StallCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Add a stall to a canteen."""
+    stall = canteens.create_stall(db, payload.model_dump())
+    audit.record(
+        db,
+        admin.id,
+        "stall.created",
+        target_type="stall",
+        target_id=stall.id,
+        detail={"name_en": stall.name_en, "canteen_id": stall.canteen_id},
+    )
+    return {
+        "id": stall.id,
+        "canteen_id": stall.canteen_id,
+        "name_en": stall.name_en,
+        "name_zh": stall.name_zh,
+        "is_active": stall.is_active,
+    }
+
+
+@router.patch("/stalls/{stall_id}")
+def update_stall(
+    stall_id: int,
+    payload: StallUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Change a stall."""
+    stall = canteens.update_stall(db, stall_id, payload.model_dump(exclude_unset=True))
+    audit.record(
+        db,
+        admin.id,
+        "stall.updated",
+        target_type="stall",
+        target_id=stall.id,
+        detail={"name_en": stall.name_en},
+    )
+    return {
+        "id": stall.id,
+        "canteen_id": stall.canteen_id,
+        "name_en": stall.name_en,
+        "name_zh": stall.name_zh,
+        "is_active": stall.is_active,
+        "pause_orders": stall.pause_orders,
+    }
+
+
 @router.get("/audit-log")
 def audit_log(db: Session = Depends(get_db), limit: int = 50) -> list[dict]:
+    """The most recent administrative actions."""
     """The most recent administrative actions."""
     entries = db.scalars(
         select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
