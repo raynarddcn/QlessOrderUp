@@ -151,6 +151,7 @@ def create_app() -> FastAPI:
             "supported_langs": list(i18n.SUPPORTED_LANGS),
             "dev_login_enabled": settings.dev_login_enabled,
             "google_oauth_configured": settings.google_oauth_configured,
+            "line_pay_configured": settings.line_pay_configured,
             "cash_spending_cap_twd": settings.cash_spending_cap_twd,
             "max_unpaid_cash_orders": settings.max_unpaid_cash_orders,
         }

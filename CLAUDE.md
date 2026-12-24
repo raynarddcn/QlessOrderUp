@@ -29,8 +29,8 @@ This file is the map of the project. Read it before changing anything.
 6. **The catalogue is empty by default.** `mise run seed` creates the
    administrator and nothing else. The real canteen data arrives later as a
    folder of CSV files and images; the invented catalogue lives behind
-   `mise run seed:demo` and is a development fixture, not part of the
-   product.
+   `mise run seed:demo` and the small test one behind `mise run seed:mock`.
+   Both are development fixtures, not part of the product.
 
 ## 2. The commands
 
@@ -44,6 +44,7 @@ in `mise.toml` (Python 3.12, Node 22).
 | `mise run migrate` | Apply the database migrations |
 | `mise run seed` | Apply migrations and create the administrator (the catalogue stays empty) |
 | `mise run seed:demo` | Also insert the invented demo catalogue |
+| `mise run seed:mock` | Put in the two mock canteens used to test the customer flow |
 | `mise run seed:clear` | Remove every canteen, stall and dish |
 | `mise run dev` | Run FastAPI (:8000) and the Vite dev server (:5173) |
 | `mise run build` | Build the SPA into `backend/app/static` for single-port demoing |

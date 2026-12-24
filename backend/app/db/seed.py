@@ -356,6 +356,11 @@ def main(argv: list[str] | None = None) -> int:
         help="also insert the invented demo catalogue",
     )
     parser.add_argument(
+        "--mock",
+        action="store_true",
+        help="insert the small mock catalogue used to test the customer flow",
+    )
+    parser.add_argument(
         "--clear",
         action="store_true",
         help="remove every canteen, stall and dish first",
@@ -376,14 +381,18 @@ def main(argv: list[str] | None = None) -> int:
         summary = seed(db)
         if args.demo:
             summary.update(seed_demo_catalogue(db))
+        if args.mock:
+            from app.db.mock_data import seed_mock_catalogue
+
+            summary.update(seed_mock_catalogue(db))
 
     print(
         "Seeded: "
         + ", ".join(f"{count} {name}" for name, count in summary.items())
         + " (already-present rows were left alone)"
     )
-    if not args.demo:
-        print("The catalogue is empty -- run `mise run seed:demo` for a demo one.")
+    if not args.demo and not args.mock:
+        print("The catalogue is empty -- run `mise run seed:mock` for a test one.")
     return 0
 
 

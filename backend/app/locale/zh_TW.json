@@ -135,6 +135,7 @@
   "checkout.pickupFor": "取餐時間",
   "checkout.stallTicket": "每個攤販一張單",
   "checkout.linePay": "使用 LINE Pay 付款",
+  "checkout.linePayMissing": "此伺服器尚未設定",
   "checkout.cash": "付現",
   "checkout.cashHint": "到櫃檯付款",
   "checkout.finalWarning": "所有已付款訂單皆為最終結果，不提供退款。",

@@ -21,6 +21,7 @@ export interface AppConfig {
   supported_langs: string[]
   dev_login_enabled: boolean
   google_oauth_configured: boolean
+  line_pay_configured: boolean
   cash_spending_cap_twd: number
   max_unpaid_cash_orders: number
 }

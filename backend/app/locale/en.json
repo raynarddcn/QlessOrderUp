@@ -135,6 +135,7 @@
   "checkout.pickupFor": "Pickup time",
   "checkout.stallTicket": "One ticket per stall",
   "checkout.linePay": "Pay with LINE Pay",
+  "checkout.linePayMissing": "Not configured on this server yet",
   "checkout.cash": "Cash",
   "checkout.cashHint": "Pay at the counter",
   "checkout.finalWarning": "All paid orders are final. There is no refund.",

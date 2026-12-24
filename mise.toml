@@ -21,6 +21,10 @@ run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed --demo"]
 description = "Remove every canteen, stall and dish from the database"
 run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed --clear"]
 
+[tasks."seed:mock"]
+description = "Put in the two mock canteens used to test the customer flow"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed --clear --mock"]
+
 [tasks.migrate]
 description = "Apply database migrations only"
 run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m alembic upgrade head"]

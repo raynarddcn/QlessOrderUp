@@ -9,6 +9,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import { useMoney } from '@/composables/useMoney'
 import { useCartStore } from '@/stores/cart'
 import { useI18nStore } from '@/stores/i18n'
+import { useSessionStore } from '@/stores/session'
 
 interface Slot {
   id: number
@@ -20,6 +21,7 @@ interface Slot {
 
 const i18n = useI18nStore()
 const cart = useCartStore()
+const session = useSessionStore()
 const router = useRouter()
 const { format } = useMoney()
 
@@ -30,6 +32,10 @@ const busy = ref(false)
 const error = ref<string | null>(null)
 const countdown = ref(0)
 let ticker: number | undefined
+
+// Without LINE Pay credentials there is nothing to redirect to, so cash is
+// the way to try the flow.
+const linePayReady = computed(() => session.config?.line_pay_configured ?? false)
 
 const stallIds = computed(() => [...new Set(cart.items.map((item) => item.stall_id))])
 
@@ -111,6 +117,8 @@ async function pay(): Promise<void> {
 onMounted(async () => {
   await cart.load()
   if (cart.isEmpty) return
+  // Without LINE Pay credentials, cash is the way to try the flow.
+  if (!linePayReady.value) paymentMethod.value = 'cash'
   await loadSlots()
   startCountdown(10 * 60)
 })
@@ -195,10 +203,13 @@ onUnmounted(() => window.clearInterval(ticker))
                 ? 'border-brand-600 bg-brand-50'
                 : 'border-ink-200 hover:bg-ink-50'
             "
+            :disabled="!linePayReady"
             @click="paymentMethod = 'linepay'"
           >
             <span class="block text-sm font-medium text-ink-900">LINE Pay</span>
-            <span class="mt-0.5 block text-xs text-ink-500">{{ i18n.t('checkout.linePay') }}</span>
+            <span class="mt-0.5 block text-xs text-ink-500">
+              {{ linePayReady ? i18n.t('checkout.linePay') : i18n.t('checkout.linePayMissing') }}
+            </span>
           </button>
 
           <button

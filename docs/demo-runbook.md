@@ -63,7 +63,39 @@ To make somebody a vendor:
 3. the address now signs in as a vendor (and is attached to the stall it was
    approved for)
 
-## 4. From a phone
+## 4. Trying the customer flow
+
+The quickest way to see the whole journey is with the **mock catalogue** --
+two canteens with a small menu, enough to try every step:
+
+```bash
+mise run seed:mock      # wipes the catalogue and puts the mock one in
+mise run dev-api        # or `mise run build` first for the single-port demo
+```
+
+Then:
+
+1. Open <http://localhost:8000> and sign in as a consumer. With the demo
+   login on, use `student@gapp.nthu.edu.tw` (the **Consumer** role).
+2. **華齡餐廳** → *Fresh Rice Bowls* → tap *Chicken Rice*.
+3. The bottom sheet opens: pick the **Spice** (it is required), the **Size**
+   (a large one costs NT$10 more), add a **Fried Egg** (NT$15), and set the
+   quantity. The price updates as you go.
+4. **Add to cart**. The fixed bar at the bottom shows the total; tap it to
+   open the cart.
+5. **Checkout**: pick a pickup time (only the stall's opening hours are
+   offered, and the times that are full are greyed out), check the split
+   into one ticket per stall, and choose how to pay.
+6. **Cash** works out of the box. **LINE Pay** is greyed out until the
+   channel credentials are in `.env` -- when they are, `mise run
+   check-linepay` makes one sandbox payment and prints its URL.
+7. The receipt shows the **pickup number** (`FR-12`), the ticket status,
+   and the order code. `/orders` has the history and the spending.
+
+> The mock catalogue is wiped by `mise run seed:mock` -- it is a fixture,
+> not the real data. `mise run seed:clear` empties it again.
+
+## 5. From a phone
 
 The phone cannot reach `localhost`, so put the server behind a tunnel:
 
@@ -81,7 +113,7 @@ marked secure automatically. Two things to adjust:
 - set `PUBLIC_BASE_URL` to the tunnel URL and restart the server, so the
   redirect URI the app asks Google for matches.
 
-## 5. The demo script
+## 6. The demo script
 
 1. **Browse** — the canteen list, a stall, its menu with the dietary filters
    and the allergen labels.
@@ -91,7 +123,7 @@ marked secure automatically. Two things to adjust:
    sold-out switch shows up there immediately over the event stream.
 4. **Administrator** — approve a vendor, look at the audit log.
 
-## 6. Before you present
+## 7. Before you present
 
 ```bash
 mise run check        # tests, type-check, language ratio
