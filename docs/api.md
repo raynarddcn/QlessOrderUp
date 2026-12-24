@@ -260,9 +260,108 @@ The files are served from `backend/media/` at `/media/`, with
 `Cache-Control: public, max-age=31536000, immutable` (the name changes
 whenever the picture changes) and `X-Content-Type-Options: nosniff`.
 
+## The cart
+
+The cart lives on the server, so it survives a reload. It needs a session.
+
+### `GET /api/cart`
+```json
+{ "canteen_id": 1, "canteen_name_en": "Hua-Ling", "canteen_name_zh": "華齡餐廳",
+  "items": [{ "id": 4, "menu_item_id": 1, "stall_id": 1,
+              "name_en": "Chicken Rice", "name_zh": "雞肉飯", "quantity": 2,
+              "unit_price_twd": 75, "options_total_twd": 0,
+              "line_total_twd": 150, "options": [], "note": "" }],
+  "subtotal_twd": 150, "options_total_twd": 0, "total_twd": 150 }
+```
+
+### `POST /api/cart/items`
+`{"menu_item_id": 1, "quantity": 2, "choice_ids": [3], "note": ""}`
+
+The prices come from the database, never from the client. The option groups
+are checked here too: a required group has to be answered, and a
+single-choice group takes exactly one. 409 when the dish is sold out, or
+when the cart already holds food from another canteen.
+
+### `PATCH /api/cart/items/{id}`
+`{"quantity": 3, "choice_ids": [3]}`
+
+### `DELETE /api/cart/items/{id}`
+### `DELETE /api/cart`
+
+## The pickup times
+
+### `GET /api/catalog/stalls/{id}/slots`
+The times the customer can pick, with the room left in each. Only the
+stall's opening hours are offered.
+
+```json
+[{ "id": 12, "slot_start": "2026-12-25T11:00:00", "capacity": 20,
+   "taken_count": 0, "reserved_count": 1, "free_slots": 19, "is_closed": false }]
+```
+
+## The checkout
+
+### `POST /api/orders`
+```json
+{ "payment_method": "linepay", "slot_ids": { "1": 12, "3": 14 } }
+```
+`slot_ids` maps each stall in the cart to its pickup time.
+
+The server recomputes every total from the database, splits the cart into
+one ticket per stall, and creates the **ten-minute hold** that reserves the
+items and the slots. 409 when a dish has gone, when the cart is empty, or
+when a pickup time has no room left.
+
+For a **cash** order the receipt comes straight back. For **LINE Pay** the
+answer carries `payment_url` — the customer goes there to approve the
+payment.
+
+```json
+{ "code": "OU-7K3M9Q4", "payment_status": "unpaid", "total_twd": 245,
+  "hold_seconds_left": 597,
+  "tickets": [{ "id": 3, "stall_id": 1, "status": "pending",
+                "total_twd": 150, "pickup_number": null,
+                "pickup_label": null, "items": [] }] }
+```
+
+### `GET /api/orders/{code}`
+The receipt. One of the customer's own orders only — somebody else's code
+is a 404.
+
+### `GET /api/orders`
+The order history, newest first.
+
+### `GET /api/orders/spending`
+`{"total_twd": 1245, "order_count": 6}` — the spending tracker.
+
+## The payments
+
+### `GET /api/payments/linepay/confirm`
+LINE Pay sends the customer back here. The server **re-checks the hold**
+before confirming: an expired hold is never confirmed, because there are
+no refunds. The browser is then sent on to `/orders/{code}`.
+
+### `POST /api/webhooks/linepay`
+LINE Pay tells us that a payment was made. The signature over the raw body
+is checked, and the order is settled. This covers the case where the
+customer closed the browser before approving.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.
+
+### `GET /api/admin/canteens`
+Every canteen with its stalls -- the catalogue screen.
+
+### `POST /api/admin/canteens` — 201
+`{"name_en": "Hua-Ling", "name_zh": "華齡餐廳", "desc_en": "", "desc_zh": ""}`
+
+### `PATCH /api/admin/canteens/{id}`
+### `POST /api/admin/stalls` — 201
+`{"canteen_id": 1, "name_en": "Rice Bowls", "name_zh": "現炒飯"}` — a new
+stall gets the default opening hours (Monday to Friday, 11:00–14:00).
+
+### `PATCH /api/admin/stalls/{id}`
 
 ### `GET /api/admin/vendor-applications`
 Every vendor application, newest first.

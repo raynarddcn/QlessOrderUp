@@ -54,7 +54,8 @@ in `mise.toml` (Python 3.12, Node 22).
 | `mise run check` | test + test:frontend + typecheck + ratio |
 | `mise run check-oauth` | Verify the Google OAuth credentials against Google |
 | `mise run check-oauth-redirect` | Follow the sign-in redirect, check what Google answers |
-| `mise run check-demo` | Smoke-test the catalogue, the vendor flow and the pictures |
+| `mise run check-demo` | Smoke-test the catalogue, the vendor flow, the pictures and the ordering |
+| `mise run check-linepay` | Verify the LINE Pay sandbox credentials against the live sandbox |
 
 ## 3. The repository map
 
@@ -70,8 +71,16 @@ backend/
     services/          Business logic -- the rules live here, not in routers
       auth.py            who gets which role
       catalog.py         reading the catalogue
+      canteens.py        the administrator's side of the catalogue
       menu.py            the vendor's menu
       media.py           uploading and resizing the pictures
+      cart.py            the shopping cart
+      pricing.py         working out what an order costs
+      hold.py            the ten-minute hold
+      slot.py            the pickup time slots
+      order.py           orders, tickets and the receipt
+      payment.py         starting and confirming a payment
+      linepay.py         the LINE Pay client
       order_code.py      the order code and the pickup number
       audit.py           the administrative trail
     locale/            en.json / zh_TW.json -- the interface vocabulary
@@ -249,15 +258,32 @@ depend on the schema being frozen.
 | M1 | SQLAlchemy schema (30 tables), Alembic migration, Google OAuth, dev-login, role routing, admin vendor approval | **done** |
 | M2 | Catalogue browsing, vendor menu management, option groups, sold-out toggles | **done** |
 | M2.5 | Empty catalogue, vendor picture uploads, gradient placeholders, the interface refresh | **done** |
-| M3 | Cart, the ten-minute hold, LINE Pay sandbox, receipts, order history | next |
-| M4 | Vendor queue, cash mode, no-show rules, admin overrides | |
+| M3 | Cart, the ten-minute hold, LINE Pay sandbox, receipts, order history | **done**, except the real sandbox payment |
+| M4 | Vendor queue, cash mode, no-show rules, admin overrides | next |
 | M5 | Multi-stall cart and per-stall tickets | |
-| M6 | Pickup time slots and live wait times | |
+| M6 | Live wait times (the slots are already there) | |
 | M7 | Group orders (團購) | |
 
 **M3 has to pull in the minimum of the slot work** (generating the slots,
 the capacity check and reserving one in the hold), because the hold has to
 check that the selected slot has room. The wait-time display stays in M6.
+
+### Where M3 left things
+
+- **The order of business matters and must not be reordered**: the order is
+  created, the stock is **held** for ten minutes, the customer approves the
+  payment, and only then is the hold checked again and the payment
+  confirmed. An expired hold is never paid for — there are no refunds.
+- The LINE Pay client is `services/linepay.py`. The sandbox serves
+  `POST /v3/payments/request` (the classic `/v3/payments/requests` 404s),
+  and every request carries `X-LINE-ChannelId`, `X-LINE-Authorization` (a
+  Base64 HMAC-SHA256 over `secret + path + body + nonce`) and
+  `X-LINE-Authorization-Nonce`. The answers arrive with HTTP 200 even when
+  they refuse, so the `returnCode` is what decides.
+- The pickup slots only exist inside the stall's opening hours.
+- **One schema question is still open**: an order has no `hold_id`, so the
+  hold is found by matching the newest active hold for the same user and
+  canteen. A column would be cleaner — one small migration.
 
 ## 10. Where to look
 

@@ -105,6 +105,9 @@
   "vendor.uploading": "上傳中...",
 
   "admin.vendors": "攤販審核",
+  "admin.canteens": "餐廳與攤販",
+  "admin.addCanteen": "新增餐廳",
+  "admin.addStall": "新增攤販",
   "admin.approve": "通過",
   "admin.reject": "拒絕",
   "admin.auditLog": "操作紀錄",

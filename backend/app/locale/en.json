@@ -105,6 +105,9 @@
   "vendor.uploading": "Uploading...",
 
   "admin.vendors": "Vendor approvals",
+  "admin.canteens": "Canteens & stalls",
+  "admin.addCanteen": "Add a canteen",
+  "admin.addStall": "Add a stall",
   "admin.approve": "Approve",
   "admin.reject": "Reject",
   "admin.auditLog": "Audit log",
