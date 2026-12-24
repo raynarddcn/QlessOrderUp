@@ -1,9 +1,17 @@
-"""Seed the database with the NTHU canteens, stalls and a starter menu.
+"""Prepare the database for use.
 
-Running this twice is safe: it only fills in what is missing.
+``mise run seed`` leaves the **catalogue empty** -- the real canteen data
+arrives later as a folder of CSV files and images, and until then the app
+shows an honest empty state.
+
+``mise run seed:demo`` fills the catalogue with a small invented one, so
+there is something to look at while developing. It is a demo fixture, not
+part of the product.
 """
 
 from __future__ import annotations
+
+import argparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,7 +28,7 @@ from app.models.catalog import (
 from app.models.user import User
 
 #: (canteen name_en, name_zh, description_en, description_zh)
-CANTEENS = [
+DEMO_CANTEENS = [
     (
         "Hua-Ling",
         "華齡餐廳",
@@ -42,7 +50,7 @@ CANTEENS = [
 ]
 
 #: stall definitions per canteen: (name_en, name_zh, items)
-STALLS: dict[str, list[tuple[str, str, list[tuple]]]] = {
+DEMO_STALLS: dict[str, list[tuple[str, str, list[tuple]]]] = {
     "華齡餐廳": [
         (
             "Fresh Rice Bowls",
@@ -156,11 +164,14 @@ def _add_option_groups(db: Session, item: MenuItem) -> None:
     db.flush()
 
 
-def seed(db: Session) -> dict:
-    """Insert the starter catalogue. Returns a small summary."""
+def seed_demo_catalogue(db: Session) -> dict:
+    """Insert the demo catalogue. Returns a small summary.
+
+    This is a development fixture. The real canteen data replaces it.
+    """
     summary = {"canteens": 0, "stalls": 0, "menu_items": 0}
 
-    for index, (name_en, name_zh, desc_en, desc_zh) in enumerate(CANTEENS):
+    for index, (name_en, name_zh, desc_en, desc_zh) in enumerate(DEMO_CANTEENS):
         canteen = db.scalar(select(Canteen).where(Canteen.name_en == name_en))
         if canteen is None:
             canteen = Canteen(
@@ -174,7 +185,7 @@ def seed(db: Session) -> dict:
             db.flush()
             summary["canteens"] += 1
 
-        for stall_index, (stall_en, stall_zh, items) in enumerate(STALLS.get(name_zh, [])):
+        for stall_index, (stall_en, stall_zh, items) in enumerate(DEMO_STALLS.get(name_zh, [])):
             stall = db.scalar(
                 select(Stall).where(Stall.canteen_id == canteen.id, Stall.name_en == stall_en)
             )
@@ -265,7 +276,39 @@ def ensure_admin(db: Session, email: str | None) -> User | None:
     return user
 
 
-def main() -> int:
+def seed(db: Session) -> dict:
+    """Insert the base data: the administrator account and nothing else.
+
+    The catalogue deliberately stays empty -- the real canteen data arrives
+    as a folder of CSV files and images.
+    """
+    summary = {"admin": 0}
+    if ensure_admin(db, None) is not None:
+        summary["admin"] = 1
+    return summary
+
+
+def clear_catalogue(db: Session) -> dict:
+    """Remove every canteen, stall and dish from the database.
+
+    Used to go back to a clean slate. The accounts are left alone.
+    """
+    from app.models.catalog import StallHour
+
+    counts = {
+        "option_choices": db.query(OptionChoice).delete(),
+        "option_groups": db.query(OptionGroup).delete(),
+        "menu_items": db.query(MenuItem).delete(),
+        "menu_categories": db.query(MenuCategory).delete(),
+        "stall_hours": db.query(StallHour).delete(),
+        "stalls": db.query(Stall).delete(),
+        "canteens": db.query(Canteen).delete(),
+    }
+    db.commit()
+    return counts
+
+
+def main(argv: list[str] | None = None) -> int:
     """Command line entry point: migrate the database, then seed it."""
     from alembic import command
     from alembic.config import Config
@@ -273,19 +316,41 @@ def main() -> int:
     from app.core.config import BACKEND_DIR
     from app.db.session import session_scope
 
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="also insert the invented demo catalogue",
+    )
+    parser.add_argument(
+        "--clear",
+        action="store_true",
+        help="remove every canteen, stall and dish first",
+    )
+    args = parser.parse_args(argv)
+
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     command.upgrade(config, "head")
 
     with session_scope() as db:
+        if args.clear:
+            removed = clear_catalogue(db)
+            print(
+                "Cleared: "
+                + ", ".join(f"{count} {name}" for name, count in removed.items())
+            )
         summary = seed(db)
-        ensure_admin(db, None)
+        if args.demo:
+            summary.update(seed_demo_catalogue(db))
 
     print(
         "Seeded: "
         + ", ".join(f"{count} {name}" for name, count in summary.items())
         + " (already-present rows were left alone)"
     )
+    if not args.demo:
+        print("The catalogue is empty -- run `mise run seed:demo` for a demo one.")
     return 0
 
 

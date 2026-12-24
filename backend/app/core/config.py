@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # --- Demo helpers -----------------------------------------------------
     dev_login_enabled: bool = False
 
+    # --- Uploads ----------------------------------------------------------
+    # Where the uploaded pictures are stored; empty means "backend/media".
+    media_dir: str = ""
+    max_upload_bytes: int = 8 * 1024 * 1024
+
     # --- Business rules ---------------------------------------------------
     hold_minutes: int = 10
     cash_spending_cap_twd: int = 500
@@ -89,6 +94,13 @@ class Settings(BaseSettings):
     def frontend_url(self) -> str:
         """The URL of the single-page app (falls back to the API's own URL)."""
         return (self.frontend_base_url or self.public_base_url).rstrip("/")
+
+    @property
+    def media_path(self) -> Path:
+        """The folder the uploaded pictures live in."""
+        if self.media_dir:
+            return Path(self.media_dir).resolve()
+        return BACKEND_DIR / "media"
 
     @property
     def admin_email_set(self) -> set[str]:

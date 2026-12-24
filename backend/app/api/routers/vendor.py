@@ -6,11 +6,11 @@ and turns the service errors into HTTP responses.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, require_staff
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.menu import (
@@ -24,7 +24,7 @@ from app.schemas.menu import (
     OptionGroupUpdate,
     StallUpdate,
 )
-from app.services import menu
+from app.services import media, menu
 
 router = APIRouter(
     prefix="/api/vendor",
@@ -275,3 +275,74 @@ def update_stall(
         "desc_zh": updated.desc_zh,
         "pause_orders": updated.pause_orders,
     }
+
+
+# --- Pictures -------------------------------------------------------------
+
+
+async def _read_upload(upload: UploadFile) -> bytes:
+    """Read the uploaded file, refusing anything that is not an image."""
+    if upload.content_type not in media.ALLOWED_TYPES:
+        raise ValidationError(
+            "Only JPEG, PNG and WebP pictures can be uploaded.",
+            details={"content_type": upload.content_type},
+        )
+    return await upload.read()
+
+
+@router.post("/menu-items/{item_id}/image")
+async def upload_item_image(
+    item_id: int,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Attach a photo to one of my dishes."""
+    item = menu.resolve_item(db, user, item_id)
+    payload = await _read_upload(file)
+    base = media.set_image(item, "menu-item", payload)
+    db.commit()
+    db.refresh(item)
+    return {"image_url": base, "sizes": media.sizes_for(base)}
+
+
+@router.delete("/menu-items/{item_id}/image")
+def delete_item_image(
+    item_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Remove the photo from one of my dishes."""
+    item = menu.resolve_item(db, user, item_id)
+    media.clear_image(item)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/stalls/{stall_id}/image")
+async def upload_stall_image(
+    stall_id: int,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Attach a photo to my stall."""
+    stall = menu.resolve_stall(db, user, stall_id)
+    payload = await _read_upload(file)
+    base = media.set_image(stall, "stall", payload)
+    db.commit()
+    db.refresh(stall)
+    return {"image_url": base, "sizes": media.sizes_for(base)}
+
+
+@router.delete("/stalls/{stall_id}/image")
+def delete_stall_image(
+    stall_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Remove the photo from my stall."""
+    stall = menu.resolve_stall(db, user, stall_id)
+    media.clear_image(stall)
+    db.commit()
+    return Response(status_code=204)

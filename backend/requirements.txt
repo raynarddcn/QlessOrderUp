@@ -8,6 +8,7 @@ pydantic-settings>=2.6,<3
 authlib==1.10.0
 httpx==0.29.0
 python-multipart==0.0.37
+pillow==13.0.0
 itsdangerous>=2.2
 python-dotenv>=1.0
 pytest==9.2.0

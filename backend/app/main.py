@@ -45,6 +45,20 @@ DEV_ORIGINS = [
 ]
 
 
+class ImmutableStaticFiles(StaticFiles):
+    """Static files that never change under the same name.
+
+    An uploaded photo gets a fresh name every time it is replaced, so the
+    browser may keep it for a year.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Bind the event broker to the running loop before serving traffic."""
@@ -118,6 +132,15 @@ def create_app() -> FastAPI:
     def i18n_bundle(lang: str) -> dict:
         """Return the UI strings for one language."""
         return i18n.strings(lang)
+
+    # --- Uploaded pictures -------------------------------------------------
+    media_dir = settings.media_path
+    media_dir.mkdir(parents=True, exist_ok=True)
+    app.mount(
+        "/media",
+        ImmutableStaticFiles(directory=media_dir),
+        name="media",
+    )
 
     # --- Static SPA --------------------------------------------------------
     if STATIC_DIR.exists():

@@ -10,8 +10,16 @@ description = "Create the venv, install backend + frontend dependencies, seed .e
 run = ["python scripts/setup.py"]
 
 [tasks.seed]
-description = "Apply database migrations and insert the starter catalogue"
+description = "Apply database migrations and create the administrator account (the catalogue stays empty)"
 run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed"]
+
+[tasks."seed:demo"]
+description = "Also insert the invented demo catalogue, for development"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed --demo"]
+
+[tasks."seed:clear"]
+description = "Remove every canteen, stall and dish from the database"
+run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m app.db.seed --clear"]
 
 [tasks.migrate]
 description = "Apply database migrations only"
