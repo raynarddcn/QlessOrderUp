@@ -10,14 +10,14 @@ the wait-time display is M6.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.db.types import utcnow
-from app.models.catalog import Stall
+from app.models.catalog import Stall, StallHour
 from app.models.order import Hold, HoldSlot, PickupSlot
 from app.services.catalog import TAIPEI
 
@@ -38,10 +38,19 @@ def _slot_start(moment: datetime, interval_minutes: int) -> datetime:
 
 
 def ensure_slots(db: Session, stall: Stall, days: int | None = None) -> list[PickupSlot]:
-    """Make sure the stall has slots for the next few days."""
+    """Make sure the stall has slots for the next few days.
+
+    Only the opening hours get slots -- a stall that opens from 11:00 to
+    14:00 does not offer a pickup at three in the morning.
+    """
     horizon = days if days is not None else stall.slot_horizon_days
     now = local_now().replace(second=0, microsecond=0)
     first = now.replace(hour=0, minute=0)
+
+    hours = db.scalars(select(StallHour).where(StallHour.stall_id == stall.id)).all()
+    by_weekday: dict[int, list[StallHour]] = {}
+    for entry in hours:
+        by_weekday.setdefault(entry.weekday, []).append(entry)
 
     existing = db.scalars(
         select(PickupSlot).where(
@@ -55,20 +64,28 @@ def ensure_slots(db: Session, stall: Stall, days: int | None = None) -> list[Pic
     created: list[PickupSlot] = []
     for day in range(horizon + 1):
         day_start = first + timedelta(days=day)
-        cursor = day_start
-        end_of_day = day_start + timedelta(days=1)
-        while cursor < end_of_day:
-            start = _slot_start(cursor, stall.slot_interval_minutes)
-            if start not in known and start >= now:
-                slot = PickupSlot(
-                    stall_id=stall.id,
-                    slot_start=start,
-                    capacity=stall.slot_capacity,
-                )
-                db.add(slot)
-                created.append(slot)
-                known.add(start)
-            cursor += timedelta(minutes=stall.slot_interval_minutes)
+        for entry in by_weekday.get(day_start.weekday(), []):
+            if entry.is_closed:
+                continue
+            try:
+                opens = time.fromisoformat(entry.open_time)
+                closes = time.fromisoformat(entry.close_time)
+            except ValueError:
+                continue
+
+            cursor = day_start.replace(hour=opens.hour, minute=opens.minute, second=0)
+            end = day_start.replace(hour=closes.hour, minute=closes.minute, second=0)
+            while cursor < end:
+                if cursor not in known and cursor >= now:
+                    slot = PickupSlot(
+                        stall_id=stall.id,
+                        slot_start=cursor,
+                        capacity=stall.slot_capacity,
+                    )
+                    db.add(slot)
+                    created.append(slot)
+                    known.add(cursor)
+                cursor += timedelta(minutes=stall.slot_interval_minutes)
 
     if created:
         db.commit()

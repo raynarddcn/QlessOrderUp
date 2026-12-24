@@ -21,6 +21,24 @@ export const router = createRouter({
       component: () => import('@/views/StatusView.vue'),
     },
     {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('@/views/CheckoutView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('@/views/OrdersView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/orders/:code',
+      name: 'order',
+      component: () => import('@/views/ReceiptView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/signin',
       name: 'signin',
       component: () => import('@/views/SignInView.vue'),
@@ -44,11 +62,17 @@ export const router = createRouter({
 
 /** Keep a signed-in administrator out of the consumer-only screens. */
 router.beforeEach(async (to) => {
+  const session = useSessionStore()
+  if (!session.user) await session.loadUser()
+
+  // The cart, the checkout and the receipts need an account.
+  if (to.meta.requiresAuth && !session.user) {
+    return { name: 'signin', query: { next: to.fullPath } }
+  }
+
   const required = to.meta.requiresRole as Role | undefined
   if (!required) return true
 
-  const session = useSessionStore()
-  if (!session.user) await session.loadUser()
   if (!session.user) return { name: 'signin', query: { next: to.fullPath } }
   if (session.user.role !== required) {
     return session.user.role === 'admin' ? { name: 'admin' } : { name: 'home' }

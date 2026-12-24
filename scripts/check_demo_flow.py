@@ -226,6 +226,68 @@ def main() -> int:
             client.delete(f"/api/vendor/menu-items/{target['id']}/image")
             check("the picture was removed", client.get(f"{base}-960.jpg").status_code == 404)
 
+        # 8. Ordering
+        print("\n8. Ordering")
+        client.cookies.clear()
+        login(client, "student@gapp.nthu.edu.tw")
+
+        menu = client.get(f"/api/catalog/stalls/{stall['id']}/menu").json()
+        item = next(
+            entry
+            for category in menu
+            for entry in category["items"]
+            if entry["is_available"]
+        )
+
+        # Answer the required option groups.
+        choice_ids = [
+            choice["id"]
+            for group in item["option_groups"]
+            if group["is_required"]
+            for choice in group["choices"]
+            if choice["is_available"]
+        ][:1]
+
+        response = client.post(
+            "/api/cart/items",
+            json={"menu_item_id": item["id"], "quantity": 2, "choice_ids": choice_ids},
+        )
+        check("the dish went into the cart", response.status_code == 201, response.text[:120])
+        cart = response.json()
+        check("the cart total is right", cart["total_twd"] == item["price_twd"] * 2, str(cart["total_twd"]))
+
+        slots = client.get(f"/api/catalog/stalls/{stall['id']}/slots").json()
+        check("the pickup times are offered", len(slots) > 0, f"{len(slots)} slots")
+
+        response = client.post(
+            "/api/orders",
+            json={
+                "payment_method": "cash",
+                "slot_ids": {str(item["stall_id"]): slots[0]["id"]},
+            },
+        )
+        check("the checkout worked", response.status_code == 201, response.text[:160])
+        if response.status_code == 201:
+            order = response.json()
+            check("the order has a code", order["code"].startswith("OU-"), order["code"])
+            check(
+                "the ticket has a pickup number",
+                order["tickets"][0]["pickup_number"] is not None,
+                str(order["tickets"][0].get("pickup_label")),
+            )
+            check("the order is cash due", order["payment_status"] == "cash_due")
+
+            receipt = client.get(f"/api/orders/{order['code']}")
+            check("the receipt is reachable", receipt.status_code == 200)
+            check(
+                "the history shows the order",
+                any(entry["code"] == order["code"] for entry in client.get("/api/orders").json()),
+            )
+            check(
+                "the spending counts the order",
+                client.get("/api/orders/spending").json()["total_twd"] == order["total_twd"],
+            )
+
     print()
     if failures:
         print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

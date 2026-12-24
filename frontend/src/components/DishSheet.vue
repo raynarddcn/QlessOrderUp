@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import type { MenuItem } from '@/api/types'
+import AppButton from '@/components/ui/AppButton.vue'
+import { useMoney } from '@/composables/useMoney'
+import { useCartStore } from '@/stores/cart'
+import { useI18nStore } from '@/stores/i18n'
+
+/**
+ * The bottom sheet that opens when a dish is tapped: the option groups, a
+ * quantity stepper, the running price and one big button at the bottom.
+ */
+const props = defineProps<{
+  item: MenuItem | null
+  open: boolean
+}>()
+
+const emit = defineEmits<{ close: []; added: [] }>()
+
+const i18n = useI18nStore()
+const cart = useCartStore()
+const { format, formatDelta } = useMoney()
+
+const quantity = ref(1)
+const chosen = ref<Record<number, number[]>>({})
+const busy = ref(false)
+const error = ref<string | null>(null)
+
+watch(
+  () => props.item,
+  (item) => {
+    quantity.value = 1
+    error.value = null
+    chosen.value = {}
+    if (!item) return
+    // Start from the default of every group.
+    for (const group of item.option_groups) {
+      const preferred = group.choices.find((choice) => choice.is_default && choice.is_available)
+      if (preferred) chosen.value[group.id] = [preferred.id]
+    }
+  },
+)
+
+const optionTotal = computed(() => {
+  if (!props.item) return 0
+  let total = 0
+  for (const group of props.item.option_groups) {
+    for (const choiceId of chosen.value[group.id] ?? []) {
+      const choice = group.choices.find((entry) => entry.id === choiceId)
+      if (choice) total += choice.price_delta_twd
+    }
+  }
+  return total
+})
+
+const lineTotal = computed(() => {
+  if (!props.item) return 0
+  return (props.item.price_twd + optionTotal.value) * quantity.value
+})
+
+const choiceIds = computed(() =>
+  Object.values(chosen.value).flat().filter((id): id is number => typeof id === 'number'),
+)
+
+function toggle(groupId: number, choiceId: number, single: boolean): void {
+  const current = chosen.value[groupId] ?? []
+  if (single) {
+    chosen.value[groupId] = current.includes(choiceId) ? [] : [choiceId]
+    return
+  }
+  chosen.value[groupId] = current.includes(choiceId)
+    ? current.filter((id) => id !== choiceId)
+    : [...current, choiceId]
+}
+
+function isChosen(groupId: number, choiceId: number): boolean {
+  return (chosen.value[groupId] ?? []).includes(choiceId)
+}
+
+async function addToCart(): Promise<void> {
+  if (!props.item) return
+  busy.value = true
+  error.value = null
+  try {
+    await cart.add(props.item.id, quantity.value, choiceIds.value)
+    emit('added')
+    emit('close')
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="open && item"
+      class="fixed inset-0 z-50 flex items-end bg-ink-900/40"
+      @click.self="emit('close')"
+    >
+      <div class="sheet max-h-[85vh] w-full overflow-y-auto pb-[max(1rem,var(--safe-bottom))]">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 bg-white px-5 pt-5">
+          <div class="min-w-0">
+            <h2 class="truncate text-lg font-semibold text-ink-900">
+              {{ i18n.pick(item.name_en, item.name_zh) }}
+            </h2>
+            <p class="text-sm text-ink-500">{{ format(item.price_twd) }}</p>
+          </div>
+          <button
+            class="-mr-1 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
+            @click="emit('close')"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="space-y-5 px-5 py-4">
+          <!-- The option groups -->
+          <div v-for="group in item.option_groups" :key="group.id" class="space-y-2">
+            <div class="flex items-baseline gap-2">
+              <h3 class="text-sm font-semibold text-ink-900">
+                {{ i18n.pick(group.name_en, group.name_zh) }}
+              </h3>
+              <span class="text-xs text-ink-400">
+                {{ group.selection_type === 'single' ? i18n.t('vendor.pickOne') : i18n.t('vendor.pickAny') }}
+                <template v-if="group.is_required"> · *</template>
+              </span>
+            </div>
+
+            <div class="space-y-1">
+              <button
+                v-for="choice in group.choices"
+                :key="choice.id"
+                type="button"
+                class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition"
+                :class="
+                  isChosen(group.id, choice.id)
+                    ? 'bg-brand-50 text-brand-900'
+                    : 'text-ink-700 hover:bg-ink-50'
+                "
+                :disabled="!choice.is_available"
+                @click="toggle(group.id, choice.id, group.selection_type === 'single')"
+              >
+                <span class="flex items-center gap-2.5">
+                  <span
+                    class="flex size-5 items-center justify-center border"
+                    :class="
+                      group.selection_type === 'single'
+                        ? 'rounded-full'
+                        : 'rounded'
+                    "
+                    :style="
+                      isChosen(group.id, choice.id)
+                        ? 'border-color: var(--color-brand-600); background: var(--color-brand-600)'
+                        : 'border-color: var(--color-ink-300)'
+                    "
+                  >
+                    <span v-if="isChosen(group.id, choice.id)" class="size-1.5 rounded-full bg-white" />
+                  </span>
+                  <span class="text-sm">{{ i18n.pick(choice.name_en, choice.name_zh) }}</span>
+                </span>
+                <span v-if="choice.price_delta_twd" class="text-sm tabular-nums text-ink-500">
+                  {{ formatDelta(choice.price_delta_twd) }}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- The quantity -->
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-ink-900">{{ i18n.t('common.quantity') }}</h3>
+            <div class="flex items-center gap-3">
+              <button
+                class="size-9 rounded-full border border-ink-200 text-lg leading-none transition hover:bg-ink-50"
+                :disabled="quantity <= 1"
+                @click="quantity -= 1"
+              >
+                −
+              </button>
+              <span class="w-6 text-center tabular-nums">{{ quantity }}</span>
+              <button
+                class="size-9 rounded-full border border-ink-200 text-lg leading-none transition hover:bg-ink-50"
+                @click="quantity += 1"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {{ error }}
+          </p>
+        </div>
+
+        <!-- The price and the button, pinned at the bottom -->
+        <div class="sticky bottom-0 flex items-center gap-4 border-t border-ink-100 bg-white px-5 py-4">
+          <div class="min-w-0">
+            <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
+            <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(lineTotal) }}</p>
+          </div>
+          <AppButton size="lg" class="flex-1" :loading="busy" @click="addToCart">
+            {{ i18n.t('cart.add') }}
+          </AppButton>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

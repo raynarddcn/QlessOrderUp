@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models.catalog import Canteen, MenuItem, OptionChoice, OptionGroup, Stall
+from app.models.catalog import Canteen, MenuItem, OptionChoice, OptionGroup, Stall, StallHour
 from app.models.order import Hold, Ticket
 from app.models.user import User
 
@@ -23,6 +23,20 @@ def _make_catalogue(db: Session) -> tuple[MenuItem, MenuItem, int]:
     first = Stall(canteen_id=canteen.id, name_en="Rice Bowls", name_zh="現炒飯")
     second = Stall(canteen_id=canteen.id, name_en="Drinks", name_zh="飲料")
     db.add_all([first, second])
+    db.flush()
+
+    # The pickup times only exist inside the opening hours, so the stalls
+    # need some.
+    for stall in (first, second):
+        for weekday in range(7):
+            db.add(
+                StallHour(
+                    stall_id=stall.id,
+                    weekday=weekday,
+                    open_time="00:00",
+                    close_time="23:59",
+                )
+            )
     db.flush()
 
     rice = MenuItem(

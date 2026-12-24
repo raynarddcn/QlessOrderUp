@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import CartBar from '@/components/CartBar.vue'
+import CartSheet from '@/components/CartSheet.vue'
+import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 import { useRealtimeStore } from '@/stores/realtime'
@@ -11,7 +14,10 @@ const i18n = useI18nStore()
 const session = useSessionStore()
 const realtime = useRealtimeStore()
 const catalog = useCatalogStore()
+const cart = useCartStore()
 const router = useRouter()
+
+const cartOpen = ref(false)
 
 const homeFor = computed(() => {
   switch (session.user?.role) {
@@ -36,11 +42,17 @@ onMounted(async () => {
   await session.loadConfig()
   await session.loadUser()
   realtime.connect()
+  if (session.user) await cart.load()
 
   stopListening = realtime.on((payload) => {
     if (payload.event === 'menu.updated') void catalog.refresh()
   })
 })
+
+async function goCheckout(): Promise<void> {
+  cartOpen.value = false
+  await router.push('/checkout')
+}
 
 onUnmounted(() => stopListening?.())
 </script>
@@ -59,6 +71,13 @@ onUnmounted(() => stopListening?.())
         <nav class="flex items-center gap-2 text-sm">
           <RouterLink to="/" class="hidden text-ink-600 transition hover:text-brand-700 sm:inline">
             {{ i18n.t('nav.canteens') }}
+          </RouterLink>
+          <RouterLink
+            v-if="session.user"
+            to="/orders"
+            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
+          >
+            {{ i18n.t('nav.orders') }}
           </RouterLink>
           <RouterLink
             v-if="session.user?.role === 'vendor'"
@@ -120,5 +139,8 @@ onUnmounted(() => stopListening?.())
     <main class="mx-auto max-w-6xl px-4 pb-24 pt-5">
       <RouterView />
     </main>
+
+    <CartBar @open="cartOpen = true" />
+    <CartSheet :open="cartOpen" @close="cartOpen = false" @checkout="goCheckout" />
   </div>
 </template>

@@ -289,13 +289,46 @@ def seed(db: Session) -> dict:
 
 
 def clear_catalogue(db: Session) -> dict:
-    """Remove every canteen, stall and dish from the database.
+    """Remove every canteen, stall, dish and order from the database.
 
     Used to go back to a clean slate. The accounts are left alone.
+
+    The tables are emptied children first, so the foreign keys stay happy.
     """
     from app.models.catalog import StallHour
+    from app.models.group import GroupOrder, GroupParticipant
+    from app.models.order import (
+        Cart,
+        CartItem,
+        CartItemChoice,
+        Hold,
+        HoldItem,
+        HoldSlot,
+        NoShowEvent,
+        Order,
+        Payment,
+        PickupSlot,
+        Ticket,
+        TicketItem,
+    )
+    from app.models.support import Notification
 
     counts = {
+        "notifications": db.query(Notification).delete(),
+        "group_participants": db.query(GroupParticipant).delete(),
+        "group_orders": db.query(GroupOrder).delete(),
+        "ticket_items": db.query(TicketItem).delete(),
+        "tickets": db.query(Ticket).delete(),
+        "payments": db.query(Payment).delete(),
+        "no_show_events": db.query(NoShowEvent).delete(),
+        "orders": db.query(Order).delete(),
+        "hold_items": db.query(HoldItem).delete(),
+        "hold_slots": db.query(HoldSlot).delete(),
+        "holds": db.query(Hold).delete(),
+        "cart_item_choices": db.query(CartItemChoice).delete(),
+        "cart_items": db.query(CartItem).delete(),
+        "carts": db.query(Cart).delete(),
+        "pickup_slots": db.query(PickupSlot).delete(),
         "option_choices": db.query(OptionChoice).delete(),
         "option_groups": db.query(OptionGroup).delete(),
         "menu_items": db.query(MenuItem).delete(),
@@ -305,7 +338,7 @@ def clear_catalogue(db: Session) -> dict:
         "canteens": db.query(Canteen).delete(),
     }
     db.commit()
-    return counts
+    return {name: count for name, count in counts.items() if count}
 
 
 def main(argv: list[str] | None = None) -> int:

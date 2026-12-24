@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import type { MenuItem } from '@/api/types'
 import DishImage from '@/components/DishImage.vue'
+import DishSheet from '@/components/DishSheet.vue'
 import MenuItemCard from '@/components/MenuItemCard.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
@@ -18,6 +20,15 @@ const stallId = Number(route.params.id)
 
 const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_ZH = ['一', '二', '三', '四', '五', '六', '日']
+
+const selectedDish = ref<MenuItem | null>(null)
+const dishOpen = ref(false)
+
+function openDish(item: MenuItem): void {
+  if (!item.is_available) return
+  selectedDish.value = item
+  dishOpen.value = true
+}
 
 const itemCount = computed(() =>
   catalog.menu.reduce((total, category) => total + category.items.length, 0),
@@ -114,7 +125,15 @@ watch(
         {{ i18n.pick(category.name_en, category.name_zh) }}
       </h2>
       <div class="grid gap-3 sm:grid-cols-2">
-        <MenuItemCard v-for="item in category.items" :key="item.id" :item="item" />
+        <button
+          v-for="item in category.items"
+          :key="item.id"
+          type="button"
+          class="text-left"
+          @click="openDish(item)"
+        >
+          <MenuItemCard :item="item" />
+        </button>
       </div>
     </div>
 
@@ -138,5 +157,7 @@ watch(
         {{ i18n.t('common.retry') }}
       </button>
     </EmptyState>
+
+    <DishSheet :item="selectedDish" :open="dishOpen" @close="dishOpen = false" />
   </section>
 </template>
