@@ -5,18 +5,15 @@ import { api } from '@/api/client'
 
 export type Lang = 'en' | 'zh_TW'
 
+/**
+ * A tiny safety net for the handful of strings needed to draw the shell,
+ * in case the catalogue has not arrived yet. Everything else comes from
+ * `GET /api/i18n/{lang}`, which is loaded before the app is mounted.
+ */
 const FALLBACK: Record<string, string> = {
   'app.name': 'OrderUp',
-  'app.tagline': 'Order food ahead, skip the queue.',
   'common.loading': 'Loading...',
-  'common.error': 'Something went wrong.',
-  'common.language': 'Language',
-  'nav.home': 'Home',
-  'nav.canteens': 'Canteens',
-  'nav.orders': 'My Orders',
-  'nav.cart': 'Cart',
-  'nav.vendor': 'Vendor',
-  'nav.admin': 'Admin',
+  'common.retry': 'Try again',
   'nav.signIn': 'Sign in',
   'nav.signOut': 'Sign out',
 }

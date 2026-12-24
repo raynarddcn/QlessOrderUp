@@ -38,7 +38,7 @@ const allergenBadges = computed(() =>
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-1.5">
+  <div class="flex flex-wrap items-center gap-1">
     <span
       v-for="badge in dietaryBadges"
       :key="badge.flag"

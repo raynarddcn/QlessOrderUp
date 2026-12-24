@@ -2,6 +2,12 @@
 import { onMounted, ref } from 'vue'
 
 import { api } from '@/api/client'
+import AppBadge from '@/components/ui/AppBadge.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { useI18nStore } from '@/stores/i18n'
 
 interface VendorApplication {
   id: number
@@ -12,15 +18,17 @@ interface VendorApplication {
   created_at: string | null
 }
 
+const i18n = useI18nStore()
+
 const applications = ref<VendorApplication[]>([])
 const email = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
 
-const STATUS_STYLE: Record<VendorApplication['status'], string> = {
-  pending: 'bg-amber-100 text-amber-800',
-  approved: 'bg-emerald-100 text-emerald-800',
-  rejected: 'bg-slate-200 text-slate-600',
+const TONE: Record<string, 'warning' | 'success' | 'neutral'> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'neutral',
 }
 
 async function load(): Promise<void> {
@@ -59,70 +67,59 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div class="card p-6">
-      <h1 class="text-xl font-semibold tracking-tight">Vendor approvals</h1>
-      <p class="mt-1 text-sm text-slate-600">
-        Vendors do not have a school address, so an administrator approves them here. An
-        approved address signs in with the vendor role.
-      </p>
+  <section class="space-y-5">
+    <PageHeader :title="i18n.t('admin.vendors')" />
 
-      <div class="mt-4 flex gap-2">
-        <input
-          v-model="email"
-          type="email"
-          placeholder="vendor@example.com"
-          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-        />
-        <button
-          class="shrink-0 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800 disabled:opacity-50"
-          :disabled="busy || !email"
-          @click="addApplication"
-        >
-          Add
-        </button>
+    <div class="card p-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="min-w-48 flex-1">
+          <AppInput v-model="email" type="email" :label="i18n.t('admin.email')" />
+        </div>
+        <AppButton :loading="busy" :disabled="!email" @click="addApplication">
+          {{ i18n.t('admin.addVendor') }}
+        </AppButton>
       </div>
 
-      <p v-if="error" class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+      <p v-if="error" class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
         {{ error }}
       </p>
     </div>
 
     <div class="card overflow-hidden">
       <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-500">
           <tr>
-            <th class="px-4 py-3">Email</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Actions</th>
+            <th class="px-4 py-3">{{ i18n.t('admin.email') }}</th>
+            <th class="hidden px-4 py-3 sm:table-cell">{{ i18n.t('common.status') }}</th>
+            <th class="px-4 py-3 text-right">{{ i18n.t('common.confirm') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="applications.length === 0">
-            <td class="px-4 py-6 text-center text-slate-500" colspan="3">
-              No vendor applications yet.
+            <td colspan="3">
+              <EmptyState
+                :title="i18n.t('state.noApplications.title')"
+                :description="i18n.t('state.noApplications.description')"
+                icon="📋"
+              />
             </td>
           </tr>
-          <tr v-for="application in applications" :key="application.id" class="border-t">
-            <td class="px-4 py-3 font-medium">{{ application.email }}</td>
-            <td class="px-4 py-3">
-              <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="STATUS_STYLE[application.status]">
-                {{ application.status }}
-              </span>
+          <tr v-for="application in applications" :key="application.id" class="border-t border-ink-100">
+            <td class="px-4 py-3 font-medium text-ink-800">{{ application.email }}</td>
+            <td class="hidden px-4 py-3 sm:table-cell">
+              <AppBadge :tone="TONE[application.status]">
+                {{ i18n.t(`admin.status.${application.status}`) }}
+              </AppBadge>
             </td>
-            <td class="px-4 py-3 text-right">
-              <button
-                class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                @click="setStatus(application.id, 'approved')"
-              >
-                Approve
-              </button>
-              <button
-                class="ml-2 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                @click="setStatus(application.id, 'rejected')"
-              >
-                Reject
-              </button>
+            <td class="px-4 py-3">
+              <div class="flex justify-end gap-2">
+                <AppButton size="sm" variant="secondary" @click="setStatus(application.id, 'approved')">
+                  {{ i18n.t('admin.approve') }}
+                </AppButton>
+                <AppButton size="sm" variant="ghost" @click="setStatus(application.id, 'rejected')">
+                  {{ i18n.t('admin.reject') }}
+                </AppButton>
+              </div>
             </td>
           </tr>
         </tbody>

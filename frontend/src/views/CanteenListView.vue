@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import DishImage from '@/components/DishImage.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonCard from '@/components/ui/SkeletonCard.vue'
+import StatusPill from '@/components/ui/StatusPill.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 
@@ -25,131 +29,180 @@ function toggle(list: string[], value: string): void {
   if (index === -1) list.push(value)
   else list.splice(index, 1)
 }
+
+const hasFilters = computed(
+  () =>
+    catalog.dietary.length > 0 ||
+    catalog.excludedAllergens.length > 0 ||
+    catalog.availableOnly ||
+    catalog.query.length > 0,
+)
+
+const allergenLabels: Record<string, string> = {
+  peanut: 'Peanut',
+  dairy: 'Dairy',
+  gluten: 'Gluten',
+  soy: 'Soy',
+  shellfish: 'Shellfish',
+  egg: 'Egg',
+}
 </script>
 
 <template>
-  <section class="space-y-6">
-    <!-- Search -->
-    <div class="card p-4">
-      <input
-        :value="catalog.query"
-        type="search"
-        :placeholder="i18n.isZh ? '搜尋餐點...' : 'Search for a dish...'"
-        class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
-        @input="catalog.search(($event.target as HTMLInputElement).value)"
-      />
+  <section class="space-y-5">
+    <!-- Search and filters, pinned while the list scrolls -->
+    <div class="sticky top-14 z-20 -mx-4 space-y-3 bg-ink-50/95 px-4 py-3 backdrop-blur">
+      <div class="relative">
+        <svg
+          class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          :value="catalog.query"
+          type="search"
+          :placeholder="i18n.t('catalog.searchPlaceholder')"
+          class="w-full rounded-xl border border-ink-200 bg-white py-2.5 pl-9 pr-3 text-sm transition placeholder:text-ink-400 focus:border-brand-500 focus:outline-none"
+          @input="catalog.search(($event.target as HTMLInputElement).value)"
+        />
+      </div>
 
-      <ul v-if="catalog.searchHits.length" class="mt-3 divide-y divide-slate-100">
-        <li v-for="hit in catalog.searchHits" :key="hit.id">
-          <RouterLink
-            :to="`/stalls/${hit.stall_id}`"
-            class="flex items-center justify-between py-2 text-sm hover:text-teal-700"
-          >
-            <span>
-              {{ i18n.pick(hit.name_en, hit.name_zh) }}
-              <span class="text-slate-400">· {{ i18n.pick(hit.stall_name_en, hit.stall_name_zh) }}</span>
-            </span>
-            <span class="tabular-nums text-slate-500">NT${{ hit.price_twd }}</span>
-          </RouterLink>
-        </li>
-      </ul>
-    </div>
-
-    <!-- Filters -->
-    <div class="card p-4">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {{ i18n.isZh ? '飲食' : 'Dietary' }}
-        </span>
+      <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           v-for="flag in catalog.filterOptions.dietary"
           :key="flag"
-          class="rounded-full border px-3 py-1 text-xs font-medium transition"
+          class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition"
           :class="
             catalog.dietary.includes(flag)
-              ? 'border-teal-600 bg-teal-50 text-teal-700'
-              : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+              ? 'border-brand-600 bg-brand-50 text-brand-700'
+              : 'border-ink-200 bg-white text-ink-600'
           "
           @click="toggle(catalog.dietary, flag)"
         >
-          {{ flag === 'veg' ? (i18n.isZh ? '素食' : 'Vegetarian') : (i18n.isZh ? '清真' : 'Halal') }}
+          {{ i18n.t(flag === 'veg' ? 'catalog.filter.vegetarian' : 'catalog.filter.halal') }}
         </button>
 
-        <span class="mx-1 h-4 w-px bg-slate-200" />
-
-        <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {{ i18n.isZh ? '避開過敏原' : 'Avoid' }}
-        </span>
         <button
           v-for="allergen in catalog.filterOptions.allergens"
           :key="allergen"
-          class="rounded-full border px-3 py-1 text-xs font-medium transition"
+          class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition"
           :class="
             catalog.excludedAllergens.includes(allergen)
               ? 'border-amber-500 bg-amber-50 text-amber-800'
-              : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+              : 'border-ink-200 bg-white text-ink-600'
           "
           @click="toggle(catalog.excludedAllergens, allergen)"
         >
-          {{ allergen }}
+          {{ allergenLabels[allergen] ?? allergen }}
         </button>
 
-        <label class="ml-auto flex items-center gap-2 text-xs text-slate-600">
-          <input
-            v-model="catalog.availableOnly"
-            type="checkbox"
-            class="size-4 rounded border-slate-300"
-          />
-          {{ i18n.isZh ? '只看有貨' : 'Only available' }}
-        </label>
+        <button
+          class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition"
+          :class="
+            catalog.availableOnly
+              ? 'border-brand-600 bg-brand-50 text-brand-700'
+              : 'border-ink-200 bg-white text-ink-600'
+          "
+          @click="catalog.availableOnly = !catalog.availableOnly"
+        >
+          {{ i18n.t('catalog.filter.availableOnly') }}
+        </button>
       </div>
     </div>
 
-    <!-- Canteens -->
-    <p v-if="catalog.loading" class="text-sm text-slate-500">{{ i18n.t('common.loading') }}</p>
-    <p v-if="catalog.error" class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-      {{ catalog.error }}
-    </p>
+    <!-- Search results -->
+    <ul v-if="catalog.query" class="card divide-y divide-ink-100 overflow-hidden">
+      <li v-for="hit in catalog.searchHits" :key="hit.id">
+        <RouterLink
+          :to="`/stalls/${hit.stall_id}`"
+          class="flex items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-ink-50"
+        >
+          <span class="min-w-0">
+            <span class="block truncate font-medium text-ink-800">
+              {{ i18n.pick(hit.name_en, hit.name_zh) }}
+            </span>
+            <span class="text-xs text-ink-500">
+              {{ i18n.pick(hit.stall_name_en, hit.stall_name_zh) }}
+            </span>
+          </span>
+          <span class="shrink-0 tabular-nums text-ink-600">NT${{ hit.price_twd }}</span>
+        </RouterLink>
+      </li>
+    </ul>
 
+    <!-- Loading -->
+    <div v-if="catalog.loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <SkeletonCard v-for="index in 3" :key="index" :lines="1" />
+    </div>
+
+    <!-- The canteens -->
     <div v-for="canteen in catalog.canteens" :key="canteen.id" class="space-y-3">
-      <div class="card p-5">
-        <h2 class="text-lg font-semibold tracking-tight">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-ink-900">
           {{ i18n.pick(canteen.name_en, canteen.name_zh) }}
         </h2>
-        <p v-if="i18n.pick(canteen.desc_en, canteen.desc_zh)" class="mt-1 text-sm text-slate-600">
+        <p
+          v-if="i18n.pick(canteen.desc_en, canteen.desc_zh)"
+          class="mt-0.5 text-sm text-ink-500"
+        >
           {{ i18n.pick(canteen.desc_en, canteen.desc_zh) }}
         </p>
       </div>
 
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <RouterLink
           v-for="stall in canteen.stalls"
           :key="stall.id"
           :to="`/stalls/${stall.id}`"
-          class="card p-4 transition hover:shadow-md"
+          class="card overflow-hidden transition hover:shadow-lift"
         >
-          <div class="flex items-start justify-between gap-2">
-            <h3 class="font-medium">{{ i18n.pick(stall.name_en, stall.name_zh) }}</h3>
-            <span
-              class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-              :class="
-                stall.is_open
-                  ? 'bg-emerald-100 text-emerald-700'
-                  : 'bg-slate-200 text-slate-500'
-              "
-            >
-              {{ stall.is_open ? (i18n.isZh ? '營業中' : 'Open') : (i18n.isZh ? '休息中' : 'Closed') }}
-            </span>
+          <div class="relative">
+            <DishImage
+              :src="stall.image_url"
+              :alt="i18n.pick(stall.name_en, stall.name_zh)"
+              :seed="stall.name_en"
+              ratio="wide"
+              rounded="rounded-none"
+            />
+            <div class="absolute left-2 top-2">
+              <StatusPill
+                :tone="stall.is_open ? 'success' : 'neutral'"
+                :label="i18n.t(stall.is_open ? 'catalog.open' : 'catalog.closed')"
+              />
+            </div>
           </div>
-          <p v-if="stall.pause_orders" class="mt-2 text-xs text-amber-700">
-            {{ i18n.isZh ? '暫停接單' : 'Not taking orders' }}
-          </p>
+
+          <div class="p-3">
+            <h3 class="truncate text-sm font-medium text-ink-900">
+              {{ i18n.pick(stall.name_en, stall.name_zh) }}
+            </h3>
+            <p v-if="stall.pause_orders" class="mt-0.5 truncate text-xs text-amber-700">
+              {{ i18n.t('catalog.pauseNotice') }}
+            </p>
+          </div>
         </RouterLink>
       </div>
     </div>
 
-    <p v-if="!catalog.loading && catalog.canteens.length === 0" class="text-sm text-slate-500">
-      {{ i18n.t('common.empty') }}
+    <!-- Nothing to show -->
+    <EmptyState
+      v-if="!catalog.loading && catalog.canteens.length === 0"
+      :title="i18n.t('state.noCanteens.title')"
+      :description="i18n.t('state.noCanteens.description')"
+      icon="🍜"
+    />
+
+    <p
+      v-if="hasFilters && catalog.searchHits.length === 0 && !catalog.query"
+      class="text-center text-sm text-ink-500"
+    >
+      {{ i18n.t('state.noResults.title') }}
     </p>
   </section>
 </template>

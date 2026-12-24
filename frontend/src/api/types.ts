@@ -115,6 +115,7 @@ export interface VendorStall {
   canteen_id: number
   name_en: string
   name_zh: string
+  image_url: string | null
   is_active: boolean
   pause_orders: boolean
   slot_interval_minutes: number

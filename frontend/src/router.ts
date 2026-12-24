@@ -1,32 +1,43 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useSessionStore, type Role } from '@/stores/session'
-import AdminView from '@/views/AdminView.vue'
-import CanteenListView from '@/views/CanteenListView.vue'
-import SignInView from '@/views/SignInView.vue'
-import StallView from '@/views/StallView.vue'
-import StatusView from '@/views/StatusView.vue'
-import VendorMenuView from '@/views/VendorMenuView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'home', component: CanteenListView },
-    { path: '/stalls/:id', name: 'stall', component: StallView },
-    { path: '/status', name: 'status', component: StatusView },
-    { path: '/signin', name: 'signin', component: SignInView },
+    {
+      path: '/',
+      name: 'home',
+      component: () => import('@/views/CanteenListView.vue'),
+    },
+    {
+      path: '/stalls/:id',
+      name: 'stall',
+      component: () => import('@/views/StallView.vue'),
+    },
+    {
+      path: '/status',
+      name: 'status',
+      component: () => import('@/views/StatusView.vue'),
+    },
+    {
+      path: '/signin',
+      name: 'signin',
+      component: () => import('@/views/SignInView.vue'),
+    },
     {
       path: '/vendor',
       name: 'vendor',
-      component: VendorMenuView,
+      component: () => import('@/views/VendorMenuView.vue'),
       meta: { requiresRole: 'vendor' },
     },
     {
       path: '/admin',
       name: 'admin',
-      component: AdminView,
+      component: () => import('@/views/AdminView.vue'),
       meta: { requiresRole: 'admin' },
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })

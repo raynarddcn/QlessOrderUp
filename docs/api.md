@@ -224,6 +224,42 @@ Removes the group and its choices.
 `weekday` is 0 (Monday) to 6 (Sunday). A paused stall is no longer open and
 stops accepting orders.
 
+### Pictures
+
+A vendor may upload one picture per dish and one per stall. The server
+checks the content type and the size, decodes the file, and writes two
+sizes of a fresh JPEG — so the cost is paid on the machine doing the
+upload, not on the customer's phone.
+
+| Endpoint | Body | Answer |
+| --- | --- | --- |
+| `POST /api/vendor/menu-items/{id}/image` | multipart, field `file` | 200 `{"image_url": "/media/menu-items/<uuid>", "sizes": [...]}` |
+| `DELETE /api/vendor/menu-items/{id}/image` | — | 204 |
+| `POST /api/vendor/stalls/{id}/image` | multipart, field `file` | 200, same shape |
+| `DELETE /api/vendor/stalls/{id}/image` | — | 204 |
+
+Only `image/jpeg`, `image/png` and `image/webp` are accepted, and the file
+must be under 8 MB. The upload is re-encoded, which drops the EXIF block
+and anything else hidden in the original.
+
+#### The image URL convention
+
+`image_url` holds the **base** path. The concrete file is the base plus a
+size suffix:
+
+```
+/media/menu-items/1f0c…-960.jpg     ← image_url + "-960.jpg"
+/media/menu-items/1f0c…-320.jpg     ← image_url + "-320.jpg"
+```
+
+The convention lives in `backend/app/services/media.py` and
+`frontend/src/api/media.ts`. A value that does **not** start with `/media/`
+is an ordinary external URL and is used as it is.
+
+The files are served from `backend/media/` at `/media/`, with
+`Cache-Control: public, max-age=31536000, immutable` (the name changes
+whenever the picture changes) and `X-Content-Type-Options: nosniff`.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.
@@ -251,9 +287,9 @@ The most recent administrative actions.
 
 | Milestone | Endpoints |
 | --- | --- |
-| M2 | `GET /api/canteens`, `GET /api/stalls/{id}/menu`, vendor menu CRUD, sold-out toggles |
+| M2 | `GET /api/catalog/canteens`, `GET /api/catalog/stalls/{id}/menu`, the vendor menu endpoints, the picture uploads |
 | M3 | `GET/POST/DELETE /api/cart`, `POST /api/orders`, `GET /api/orders/{code}`, LINE Pay redirect and webhook |
 | M4 | `GET /api/vendor/queue`, `PATCH /api/vendor/tickets/{id}/status`, no-show marking |
 | M5 | Multi-stall checkout on `POST /api/orders` |
-| M6 | `GET /api/stalls/{id}/slots`, wait times |
+| M6 | `GET /api/catalog/stalls/{id}/slots`, wait times |
 | M7 | `POST /api/groups`, `POST /api/groups/{code}/join` |

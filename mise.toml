@@ -52,6 +52,10 @@ run = ["cd backend && ..\\.venv\\Scripts\\python.exe -m pytest -q"]
 description = "Type-check the Vue frontend"
 run = ["cd frontend && npm run typecheck"]
 
+[tasks."test:frontend"]
+description = "Run the frontend unit tests (Node's built-in runner)"
+run = ["cd frontend && npm run test"]
+
 [tasks.ratio]
 description = "Check that Python stays above 50% of repository bytes (Linguist rules)"
 run = ["python scripts/check_language_ratio.py"]
@@ -70,4 +74,4 @@ run = [".\\.venv\\Scripts\\python.exe scripts/check_demo_flow.py"]
 
 [tasks.check]
 description = "Run tests, type-check and the language-ratio check"
-depends = ["test", "typecheck", "ratio"]
+depends = ["test", "test:frontend", "typecheck", "ratio"]

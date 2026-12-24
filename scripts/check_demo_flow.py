@@ -19,6 +19,7 @@ Run it against a server that is already up::
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import threading
@@ -26,6 +27,7 @@ import time
 from pathlib import Path
 
 import httpx
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
@@ -59,9 +61,10 @@ def main() -> int:
         # 1. Public browsing
         print("1. Browsing as a visitor")
         canteens = client.get("/api/catalog/canteens").json()
-        check("canteens are listed", len(canteens) > 0, f"{len(canteens)} canteens")
         if not canteens:
+            print("  The catalogue is empty -- run `mise run seed:demo` first.")
             return 1
+        check("canteens are listed", len(canteens) > 0, f"{len(canteens)} canteens")
 
         stall = canteens[0]["stalls"][0]
         menu = client.get(f"/api/catalog/stalls/{stall['id']}/menu").json()
@@ -184,6 +187,44 @@ def main() -> int:
         client.post(
             f"/api/vendor/menu-items/{target['id']}/availability", json={"is_available": True}
         )
+
+        # 7. A picture
+        print("\n7. Uploading a picture")
+        buffer = io.BytesIO()
+        Image.new("RGB", (1200, 900), "#3355ff").save(buffer, format="JPEG", quality=90)
+
+        response = client.post(
+            f"/api/vendor/menu-items/{target['id']}/image",
+            files={"file": ("photo.jpg", buffer.getvalue(), "image/jpeg")},
+        )
+        check("the picture was uploaded", response.status_code == 200, response.text[:120])
+        if response.status_code == 200:
+            base = response.json()["image_url"]
+            check("the picture has two sizes", len(response.json()["sizes"]) == 2)
+
+            served = client.get(f"{base}-960.jpg")
+            check("the picture is served", served.status_code == 200, f"{len(served.content)} bytes")
+            check(
+                "the picture is cached for a year",
+                "max-age=31536000" in served.headers.get("cache-control", ""),
+                served.headers.get("cache-control", ""),
+            )
+            check(
+                "the picture is served as nosniff",
+                served.headers.get("x-content-type-options") == "nosniff",
+            )
+
+            public_menu = client.get(f"/api/catalog/stalls/{target['stall_id']}/menu").json()
+            public_items = {
+                item["id"]: item for category in public_menu for item in category["items"]
+            }
+            check(
+                "the public menu points at the picture",
+                public_items.get(target["id"], {}).get("image_url") == base,
+            )
+
+            client.delete(f"/api/vendor/menu-items/{target['id']}/image")
+            check("the picture was removed", client.get(f"{base}-960.jpg").status_code == 404)
 
     print()
     if failures:

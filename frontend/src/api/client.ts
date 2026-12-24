@@ -24,14 +24,18 @@ interface ErrorBody {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // A FormData body has to keep its own content type, otherwise the browser
+  // does not send the file boundary.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+
   const response = await fetch(path, {
     method,
     credentials: 'include',
-    headers: body === undefined ? { Accept: 'application/json' } : {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers:
+      body === undefined || isForm
+        ? { Accept: 'application/json' }
+        : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
   if (response.status === 204) return undefined as T

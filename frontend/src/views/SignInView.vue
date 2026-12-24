@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { useI18nStore } from '@/stores/i18n'
 import { useSessionStore, type Role } from '@/stores/session'
 
@@ -14,8 +16,6 @@ const email = ref('student@gapp.nthu.edu.tw')
 const role = ref<Role>('consumer')
 const error = ref<string | null>(null)
 
-// The backend sends the browser back here with ?error=... when the Google
-// round trip fails (declined consent, a stale state, a rejected address).
 const oauthError = computed(() => {
   const value = route.query.error
   return typeof value === 'string' && value ? value : null
@@ -31,7 +31,8 @@ async function devSignIn(): Promise<void> {
   error.value = null
   try {
     await session.devSignIn(email.value, role.value)
-    await router.push(landing[session.user?.role ?? 'consumer'])
+    const next = route.query.next
+    await router.push(typeof next === 'string' ? next : landing[session.user?.role ?? 'consumer'])
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
   }
@@ -39,75 +40,68 @@ async function devSignIn(): Promise<void> {
 </script>
 
 <template>
-  <section class="mx-auto max-w-md space-y-6">
+  <section class="mx-auto max-w-sm space-y-4 py-4">
     <div class="card p-6">
+      <h1 class="text-xl font-semibold tracking-tight text-ink-900">
+        {{ i18n.t('auth.signInWithGoogle') }}
+      </h1>
+      <p class="mt-1 text-sm text-ink-500">{{ i18n.t('app.tagline') }}</p>
+
       <p
         v-if="oauthError"
-        class="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+        class="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700"
       >
-        Google sign-in did not complete: {{ oauthError }}
+        {{ i18n.t('auth.failed') }}: {{ oauthError }}
       </p>
 
-      <h1 class="text-xl font-semibold tracking-tight">{{ i18n.t('nav.signIn') }}</h1>
-      <p class="mt-1 text-sm text-slate-600">
-        Students and staff sign in with their NTHU account. Vendors use the address their
-        administrator approved.
-      </p>
-
-      <button
-        class="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
+      <AppButton
+        block
+        size="lg"
+        class="mt-5"
         :disabled="!session.config?.google_oauth_configured"
         @click="session.signInWithGoogle()"
       >
         {{ i18n.t('auth.signInWithGoogle') }}
-      </button>
+      </AppButton>
 
       <p
         v-if="session.config && !session.config.google_oauth_configured"
-        class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
+        class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800"
       >
-        Google OAuth is not configured on this server yet (set GOOGLE_CLIENT_ID and
-        GOOGLE_CLIENT_SECRET in .env).
+        {{ i18n.t('auth.googleNotConfigured') }}
       </p>
     </div>
 
     <div v-if="session.config?.dev_login_enabled" class="card p-6">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Demo login</h2>
-      <p class="mt-1 text-xs text-slate-500">
-        Local sign-in for the demo. It follows the same role rules as Google: an approved
-        vendor address becomes a vendor, an administrator address becomes an administrator.
-      </p>
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500">
+        {{ i18n.t('auth.demoTitle') }}
+      </h2>
+      <p class="mt-1 text-xs text-ink-500">{{ i18n.t('auth.demoHint') }}</p>
 
-      <label class="mt-4 block text-sm font-medium" for="dev-email">Email</label>
-      <input
-        id="dev-email"
-        v-model="email"
-        type="email"
-        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-      />
+      <div class="mt-4 space-y-3">
+        <label class="block">
+          <span class="mb-1 block text-xs font-medium text-ink-600">{{ i18n.t('admin.email') }}</span>
+          <input
+            v-model="email"
+            type="email"
+            class="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm transition focus:border-brand-500 focus:outline-none"
+          />
+        </label>
 
-      <label class="mt-3 block text-sm font-medium" for="dev-role">Role</label>
-      <select
-        id="dev-role"
-        v-model="role"
-        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-      >
-        <option value="consumer">Consumer</option>
-        <option value="vendor">Vendor</option>
-        <option value="admin">Admin</option>
-      </select>
+        <AppSelect v-model="role" :label="i18n.t('auth.role')">
+          <option value="consumer">{{ i18n.t('auth.role.consumer') }}</option>
+          <option value="vendor">{{ i18n.t('auth.role.vendor') }}</option>
+          <option value="admin">{{ i18n.t('auth.role.admin') }}</option>
+        </AppSelect>
+      </div>
 
-      <p v-if="error" class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+      <p v-if="error" class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
         {{ error }}
       </p>
 
-      <button
-        class="mt-4 w-full rounded-xl bg-teal-700 px-4 py-3 font-medium text-white transition hover:bg-teal-800 disabled:opacity-50"
-        :disabled="session.loading"
-        @click="devSignIn"
-      >
-        {{ session.loading ? i18n.t('common.loading') : 'Sign in' }}
-      </button>
+      <AppButton block size="lg" class="mt-4" :loading="session.loading" @click="devSignIn">
+        {{ i18n.t('nav.signIn') }}
+      </AppButton>
     </div>
   </section>
 </template>

@@ -33,7 +33,6 @@ async function signOut(): Promise<void> {
 let stopListening: (() => void) | null = null
 
 onMounted(async () => {
-  await i18n.load(i18n.lang)
   await session.loadConfig()
   await session.loadUser()
   realtime.connect()
@@ -48,54 +47,60 @@ onUnmounted(() => stopListening?.())
 
 <template>
   <div class="min-h-screen">
-    <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-        <RouterLink :to="homeFor" class="text-lg font-semibold tracking-tight text-teal-700">
+    <header
+      class="sticky top-0 z-30 border-b border-ink-200 bg-white/90 backdrop-blur"
+      :style="{ paddingTop: 'var(--safe-top)' }"
+    >
+      <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+        <RouterLink :to="homeFor" class="text-lg font-semibold tracking-tight text-brand-700">
           {{ i18n.t('app.name') }}
         </RouterLink>
 
-        <nav class="flex items-center gap-3 text-sm">
-          <RouterLink to="/" class="hidden text-slate-600 hover:text-teal-700 sm:inline">
+        <nav class="flex items-center gap-2 text-sm">
+          <RouterLink to="/" class="hidden text-ink-600 transition hover:text-brand-700 sm:inline">
             {{ i18n.t('nav.canteens') }}
           </RouterLink>
           <RouterLink
             v-if="session.user?.role === 'vendor'"
             to="/vendor"
-            class="hidden text-slate-600 hover:text-teal-700 sm:inline"
+            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
           >
             {{ i18n.t('vendor.menu') }}
           </RouterLink>
           <RouterLink
             v-if="session.user?.role === 'admin'"
             to="/admin"
-            class="hidden text-slate-600 hover:text-teal-700 sm:inline"
+            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
           >
             {{ i18n.t('nav.admin') }}
           </RouterLink>
 
           <span
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-            :class="realtime.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'"
+            class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium"
+            :class="realtime.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-ink-200 text-ink-500'"
             :title="realtime.connected ? 'Live updates connected' : 'Live updates disconnected'"
           >
             <span class="size-1.5 rounded-full bg-current" />
-            {{ realtime.connected ? 'live' : 'offline' }}
+            <span class="hidden sm:inline">
+              {{ i18n.t(realtime.connected ? 'nav.live' : 'nav.offline') }}
+            </span>
           </span>
 
           <button
-            class="rounded-lg border border-slate-300 px-2.5 py-1 font-medium hover:bg-slate-50"
+            class="rounded-lg border border-ink-200 px-2.5 py-1.5 font-medium text-ink-700 transition hover:bg-ink-50"
             @click="i18n.setLang(i18n.isZh ? 'en' : 'zh_TW')"
           >
             {{ i18n.isZh ? 'EN' : '中文' }}
           </button>
 
           <template v-if="session.user">
-            <span class="hidden text-slate-500 sm:inline">{{ session.user.email }}</span>
-            <span class="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
+            <span
+              class="hidden rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 sm:inline"
+            >
               {{ session.user.role }}
             </span>
             <button
-              class="rounded-lg border border-slate-300 px-2.5 py-1 font-medium hover:bg-slate-50"
+              class="rounded-lg border border-ink-200 px-2.5 py-1.5 font-medium text-ink-700 transition hover:bg-ink-50"
               @click="signOut"
             >
               {{ i18n.t('nav.signOut') }}
@@ -104,7 +109,7 @@ onUnmounted(() => stopListening?.())
           <RouterLink
             v-else
             to="/signin"
-            class="rounded-lg bg-teal-700 px-3 py-1.5 font-medium text-white hover:bg-teal-800"
+            class="rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white transition hover:bg-brand-700"
           >
             {{ i18n.t('nav.signIn') }}
           </RouterLink>
@@ -112,7 +117,7 @@ onUnmounted(() => stopListening?.())
       </div>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 py-6">
+    <main class="mx-auto max-w-6xl px-4 pb-24 pt-5">
       <RouterView />
     </main>
   </div>

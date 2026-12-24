@@ -100,6 +100,7 @@ def vendor_stalls(db: Session, user: User) -> list[dict]:
             "canteen_id": stall.canteen_id,
             "name_en": stall.name_en,
             "name_zh": stall.name_zh,
+            "image_url": stall.image_url,
             "is_active": stall.is_active,
             "pause_orders": stall.pause_orders,
             "slot_interval_minutes": stall.slot_interval_minutes,
