@@ -63,15 +63,16 @@ def _landing_url(role: str) -> str:
     return f"{settings.frontend_url}{path}"
 
 
-def _failure_redirect(error: Exception) -> RedirectResponse:
+def _failure_redirect(error: Exception, kind: str = "consumer") -> RedirectResponse:
     """Send the browser back to the sign-in page with the reason attached."""
     settings = get_settings()
     if isinstance(error, OAuthError):
         detail = error.description or error.error or "unknown_error"
     else:
         detail = getattr(error, "message", None) or str(error)
+    page = "/vendor/signin" if kind == "vendor" else "/signin"
     return RedirectResponse(
-        url=f"{settings.frontend_url}/signin?error={quote(detail)}", status_code=302
+        url=f"{settings.frontend_url}{page}?error={quote(detail)}", status_code=302
     )
 
 
@@ -169,7 +170,7 @@ async def _finish_google(request: Request, db: Session, kind: str) -> RedirectRe
         # land here. Send the browser back to the sign-in page with the
         # reason instead of showing an error page.
         logger.warning("Google sign-in failed: %s", error)
-        return _failure_redirect(error)
+        return _failure_redirect(error, kind)
 
     info = token.get("userinfo") or {}
     if not info:
@@ -177,7 +178,7 @@ async def _finish_google(request: Request, db: Session, kind: str) -> RedirectRe
             userinfo = await client.userinfo(token=token)
         except OAuthError as error:  # pragma: no cover - network dependent
             logger.warning("Could not read the Google profile: %s", error)
-            return _failure_redirect(error)
+            return _failure_redirect(error, kind)
         info = dict(userinfo)
 
     profile = GoogleProfile(
@@ -191,7 +192,17 @@ async def _finish_google(request: Request, db: Session, kind: str) -> RedirectRe
         user = sign_in_with_google(db, profile)
     except PermissionError_ as error:
         logger.info("Rejected sign-in for %s", profile.email)
-        return _failure_redirect(error)
+        return _failure_redirect(error, kind)
+
+    if kind == "vendor" and user.role not in {ROLE_VENDOR, ROLE_ADMIN}:
+        # The vendor door only opens for vendors and administrators. A
+        # consumer who came through it is told so, instead of quietly
+        # getting a consumer session.
+        logger.info("%s came through the vendor door but is a %s", profile.email, user.role)
+        settings = get_settings()
+        return RedirectResponse(
+            url=f"{settings.frontend_url}/vendor/signin?error=not_a_vendor", status_code=302
+        )
 
     record = create_session(db, user)
     response = RedirectResponse(url=_landing_url(user.role), status_code=302)

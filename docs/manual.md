@@ -16,13 +16,18 @@ something goes wrong.
 
 | You are | How you get in |
 | --- | --- |
-| **A consumer** | Any verified `@gapp.nthu.edu.tw` address, with **Sign in with Google**. |
-| **A vendor** | Your address has to be approved first (see below), then use **Sign in as a vendor**. Your address does **not** have to be an NTHU one. |
-| **An administrator** | Your address has to be in `ADMIN_EMAILS` in `.env`, then either sign-in button works. |
+| **A consumer** | Any verified `@gapp.nthu.edu.tw` address, with **Sign in with Google** on `/signin`. |
+| **A vendor** | `/vendor/signin` — the vendor door. Your address has to be approved first (see below). It does **not** have to be an NTHU one. |
+| **An administrator** | Your address has to be in `ADMIN_EMAILS` in `.env`, then either door works. |
+
+The vendor door only opens for vendors and administrators. A student who
+presses the vendor button is told they are not registered as a vendor,
+instead of quietly getting a student session.
 
 **To make somebody a vendor:** sign in as an administrator, open **Admin →
 Vendor approvals**, add the address, and press **Approve**. Pick the stall
-they run in the same step. The address is then allowed to sign in as a vendor.
+they run in the same step. The address is then allowed in through
+`/vendor/signin`.
 
 **To make somebody an administrator:** put the address in `ADMIN_EMAILS` in
 `.env` and restart the server — the list is read when the server starts.

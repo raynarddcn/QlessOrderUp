@@ -75,6 +75,9 @@
 
   "auth.signInWithGoogle": "Sign in with Google",
   "auth.signInAsVendor": "Sign in as a vendor",
+  "auth.vendorHint": "Are you a stall owner? An administrator has to approve your address first.",
+  "auth.notAVendor": "This account is not registered as a vendor. Sign in with the student button instead.",
+  "auth.vendorLink": "Are you a stall owner?",
   "auth.rejected": "This account is not allowed to use OrderUp.",
   "auth.googleNotConfigured": "Google sign-in is not configured on this server yet.",
   "auth.demoTitle": "Demo login",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -25,10 +25,6 @@ const landing: Record<Role, string> = {
   consumer: '/',
   vendor: '/vendor',
   admin: '/admin',
-}
-
-function signInAsVendor(): void {
-  window.location.href = '/api/auth/google/vendor/login'
 }
 
 async function devSignIn(): Promise<void> {
@@ -68,27 +64,20 @@ async function devSignIn(): Promise<void> {
         {{ i18n.t('auth.signInWithGoogle') }}
       </AppButton>
 
-      <!--
-        A vendor does not have an NTHU account, so they sign in through the
-        second Google client, which is not tied to the NTHU Workspace.
-      -->
-      <AppButton
-        block
-        size="md"
-        variant="secondary"
-        class="mt-2"
-        :disabled="!session.config?.google_oauth_configured"
-        @click="signInAsVendor"
-      >
-        {{ i18n.t('auth.signInAsVendor') }}
-      </AppButton>
-
       <p
         v-if="session.config && !session.config.google_oauth_configured"
         class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800"
       >
         {{ i18n.t('auth.googleNotConfigured') }}
       </p>
+
+      <!-- The vendor door is on its own page. -->
+      <RouterLink
+        to="/vendor/signin"
+        class="mt-4 block text-center text-sm font-medium text-brand-700 hover:underline"
+      >
+        {{ i18n.t('auth.vendorLink') }}
+      </RouterLink>
     </div>
 
     <div v-if="session.config?.dev_login_enabled" class="card p-6">

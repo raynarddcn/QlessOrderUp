@@ -57,6 +57,13 @@ export const router = createRouter({
       meta: { chrome: 'plain', title: 'nav.signIn' },
     },
     {
+      // The vendor door: its own page, and public -- it is the way in.
+      path: '/vendor/signin',
+      name: 'vendor-signin',
+      component: () => import('@/views/VendorSignInView.vue'),
+      meta: { chrome: 'plain', title: 'auth.signInAsVendor' },
+    },
+    {
       path: '/status',
       name: 'status',
       component: () => import('@/views/StatusView.vue'),

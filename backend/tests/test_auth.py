@@ -239,3 +239,124 @@ def test_the_student_client_keeps_the_nthu_hint() -> None:
     from app.core import oauth
 
     assert oauth.client_for("consumer") == oauth.CONSUMER_CLIENT
+
+
+# --- The vendor door -------------------------------------------------------
+
+
+def _fake_google(monkeypatch, profile) -> None:
+    """Make the Google client hand back a profile instead of talking to Google."""
+    from app.core import oauth
+    from app.core.config import get_settings
+
+    # The tests run without credentials, so the client has to be told it is
+    # configured before it will start a sign-in.
+    settings = get_settings()
+    monkeypatch.setattr(settings, "google_client_id", "test-id", raising=False)
+    monkeypatch.setattr(settings, "google_client_secret", "test-secret", raising=False)
+
+    class FakeClient:
+        async def authorize_access_token(self, request):
+            return {"userinfo": profile}
+
+        async def userinfo(self, token=None):
+            return profile
+
+    registry = oauth.get_oauth_registry()
+    monkeypatch.setattr(registry, "google", FakeClient(), raising=False)
+    monkeypatch.setattr(registry, "google_vendor", FakeClient(), raising=False)
+
+
+def test_a_consumer_cannot_come_through_the_vendor_door(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    """The vendor door opens for vendors and administrators only."""
+    _fake_google(
+        monkeypatch,
+        {
+            "sub": "123",
+            "email": "student@gapp.nthu.edu.tw",
+            "email_verified": True,
+            "name": "Student",
+        },
+    )
+
+    response = client.get("/api/auth/google/vendor/callback", follow_redirects=False)
+    assert response.status_code == 302
+    assert "not_a_vendor" in response.headers["location"]
+    assert "orderup_session" not in response.cookies
+
+
+def test_a_vendor_can_come_through_the_vendor_door(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    db.add(VendorApplication(email="chef@gmail.com", status="approved"))
+    db.commit()
+
+    _fake_google(
+        monkeypatch,
+        {"sub": "456", "email": "chef@gmail.com", "email_verified": True, "name": "Chef"},
+    )
+
+    response = client.get("/api/auth/google/vendor/callback", follow_redirects=False)
+    assert response.status_code == 302
+    assert "orderup_session" in response.cookies
+
+    body = client.get("/api/auth/me").json()
+    assert body["role"] == ROLE_VENDOR
+
+
+def test_an_administrator_can_come_through_the_vendor_door(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    _fake_google(
+        monkeypatch,
+        {
+            "sub": "789",
+            "email": "boss@test.local",
+            "email_verified": True,
+            "name": "Boss",
+        },
+    )
+
+    response = client.get("/api/auth/google/vendor/callback", follow_redirects=False)
+    assert response.status_code == 302
+    assert "orderup_session" in response.cookies
+
+    body = client.get("/api/auth/me").json()
+    assert body["role"] == ROLE_ADMIN
+
+
+def test_the_consumer_door_still_accepts_a_consumer(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    """The consumer door is the open one; the vendor door is not."""
+    _fake_google(
+        monkeypatch,
+        {
+            "sub": "123",
+            "email": "student@gapp.nthu.edu.tw",
+            "email_verified": True,
+            "name": "Student",
+        },
+    )
+
+    response = client.get("/api/auth/google/callback", follow_redirects=False)
+    assert response.status_code == 302
+    assert "orderup_session" in response.cookies
+    assert client.get("/api/auth/me").json()["role"] == ROLE_CONSUMER
+
+
+def test_the_vendor_door_sends_a_failure_back_to_its_own_page(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    """A bogus state must not land on the consumer sign-in page."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "google_client_id", "test-id", raising=False)
+    monkeypatch.setattr(settings, "google_client_secret", "test-secret", raising=False)
+
+    response = client.get("/api/auth/google/vendor/callback?code=x&state=y", follow_redirects=False)
+    assert response.status_code == 302
+    assert "/vendor/signin" in response.headers["location"]
