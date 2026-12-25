@@ -97,9 +97,14 @@ ADDONS = (
 )
 LEAVE_OUT = ("Leave out", "不要", [("Cilantro", "不要香菜", 0), ("Scallion", "不要蔥", 0)])
 
-#: The opening hours: Monday to Friday, lunch.
-OPEN_TIME = "11:00"
-CLOSE_TIME = "14:00"
+#: The opening hours of the mock stalls.
+#:
+#: The demo fixture is open **every day, all day**: the flow has to be
+#: tryable at any hour, not only between lunch and dinner. A real stall gets
+#: its hours from the vendor (see the administrator's default of Monday to
+#: Friday, 11:00-14:00).
+OPEN_TIME = "00:00"
+CLOSE_TIME = "23:59"
 
 
 def _add_option_groups(db: Session, item: MenuItem) -> None:
@@ -166,7 +171,7 @@ def seed_mock_catalogue(db: Session) -> dict:
                 db.flush()
                 summary["stalls"] += 1
 
-                for weekday in range(5):  # Monday to Friday
+                for weekday in range(7):  # every day
                     db.add(
                         StallHour(
                             stall_id=stall.id,

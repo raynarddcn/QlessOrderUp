@@ -32,10 +32,15 @@ def _load(lang: str) -> dict[str, str]:
 
 
 def strings(lang: str | None) -> dict[str, str]:
-    """Return the catalogue for ``lang``, falling back to English."""
+    """Return the catalogue for ``lang``, falling back to English.
+
+    The copy matters: ``_load`` is cached, so updating the cached English
+    catalogue in place would leave it in Chinese for good -- and switching
+    the language back would change nothing.
+    """
     if not lang or lang not in SUPPORTED_LANGS:
         lang = DEFAULT_LANG
-    catalogue = _load(DEFAULT_LANG)
+    catalogue = dict(_load(DEFAULT_LANG))
     catalogue.update(_load(lang))
     return catalogue
 

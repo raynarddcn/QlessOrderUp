@@ -107,11 +107,22 @@ const statusLine = computed(() => {
 })
 
 function openDish(item: MenuItem): void {
+  // The sheet opens even when the stall cannot take the order: the customer
+  // can still look at the dish and its price. The sheet explains why the
+  // order cannot be added.
   if (!item.is_available) return
-  if (catalog.stall && !catalog.stall.can_order) return
   selectedDish.value = item
   dishOpen.value = true
 }
+
+/** Why the dish cannot be added to the cart, if it cannot. */
+const orderProblem = computed(() => {
+  const stall = catalog.stall
+  if (!stall) return ''
+  if (stall.pause_orders) return i18n.t('wait.paused')
+  if (!stall.can_order) return i18n.t('catalog.closed')
+  return ''
+})
 </script>
 
 <template>
@@ -250,6 +261,11 @@ function openDish(item: MenuItem): void {
       </button>
     </EmptyState>
 
-    <DishSheet :item="selectedDish" :open="dishOpen" @close="dishOpen = false" />
+    <DishSheet
+      :item="selectedDish"
+      :open="dishOpen"
+      :disabled-reason="orderProblem"
+      @close="dishOpen = false"
+    />
   </section>
 </template>

@@ -12,8 +12,8 @@ import { useI18nStore } from '@/stores/i18n'
 import { useSessionStore } from '@/stores/session'
 
 /**
- * The home screen: the active order, the canteen chips, the stall rows and
- * the filter chips.
+ * The home screen: the active order, the filters, and then the canteens --
+ * each with the name and the stalls inside it.
  */
 const catalog = useCatalogStore()
 const session = useSessionStore()
@@ -26,7 +26,6 @@ interface OrderSummary {
 }
 
 const orders = ref<OrderSummary[]>([])
-const selectedCanteen = ref<number | null>(null)
 const withoutOpen = ref(false)
 
 onMounted(async () => {
@@ -57,26 +56,23 @@ const activeLabel = computed(() => {
   return `${ticket?.pickup_label ?? order.code} · ${status}`
 })
 
-const allStalls = computed(() =>
-  canteens.value.flatMap((canteen) =>
-    canteen.stalls.map((stall) => ({ stall, canteen })),
-  ),
+/** The canteens, with the stalls that match the filters. */
+const visibleCanteens = computed(() =>
+  canteens.value
+    .map((canteen) => ({
+      canteen,
+      stalls: canteen.stalls.filter((stall) => matches(stall)),
+    }))
+    .filter((entry) => entry.stalls.length > 0),
 )
 
-const visibleStalls = computed(() => {
+function matches(stall: StallSummary): boolean {
   const wanted = catalog.dietary
   const avoided = catalog.excludedAllergens
-  if (!wanted.length && !avoided.length) return allStalls.value
-
-  return allStalls.value.filter(({ stall }) => {
-    const hasAll = wanted.every((flag) => stall.dietary.includes(flag))
-    const avoidsAll = avoided.every((allergen) => !stall.allergens.includes(allergen))
-    return hasAll && avoidsAll
-  })
-})
-
-function stallRows(): { stall: StallSummary; canteen: Canteen }[] {
-  return visibleStalls.value
+  if (!wanted.length && !avoided.length) return true
+  const hasAll = wanted.every((flag) => stall.dietary.includes(flag))
+  const avoidsAll = avoided.every((allergen) => !stall.allergens.includes(allergen))
+  return hasAll && avoidsAll
 }
 
 function toggle(list: string[], value: string): void {
@@ -108,39 +104,10 @@ const ALLERGENS = ['egg', 'peanut', 'dairy', 'gluten', 'soy', 'shellfish']
       <span class="shrink-0 text-xs opacity-70">{{ i18n.t('order.view') }}</span>
     </RouterLink>
 
-    <!-- The canteen chips -->
-    <div
-      v-if="canteens.length > 1"
-      class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      <button
-        class="min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition"
-        :class="
-          selectedCanteen === null
-            ? 'border-brand-600 bg-brand-600 text-white'
-            : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
-        "
-        @click="selectedCanteen = null"
-      >
-        {{ i18n.t('nav.canteens') }}
-      </button>
-      <button
-        v-for="canteen in canteens"
-        :key="canteen.id"
-        class="min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition"
-        :class="
-          selectedCanteen === canteen.id
-            ? 'border-brand-600 bg-brand-600 text-white'
-            : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
-        "
-        @click="selectedCanteen = canteen.id"
-      >
-        {{ i18n.pick(canteen.name_en, canteen.name_zh) }}
-      </button>
-    </div>
-
     <!-- The filters -->
-    <div class="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div
+      class="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
       <button
         v-for="flag in catalog.filterOptions.dietary"
         :key="flag"
@@ -198,62 +165,75 @@ const ALLERGENS = ['egg', 'peanut', 'dairy', 'gluten', 'soy', 'shellfish']
       </div>
     </div>
 
-    <!-- The stall rows -->
+    <!-- The canteens, and the stalls in each one -->
     <div v-if="catalog.loading" class="space-y-3">
       <SkeletonCard v-for="index in 4" :key="index" :lines="1" />
     </div>
 
-    <div v-else-if="stallRows().length === 0" class="card">
-      <EmptyState
-        :title="i18n.t('state.noCanteens.title')"
-        :description="i18n.t('state.noCanteens.description')"
-        icon="🍜"
+    <EmptyState
+      v-else-if="visibleCanteens.length === 0"
+      :title="i18n.t('state.noCanteens.title')"
+      :description="i18n.t('state.noCanteens.description')"
+      icon="🍜"
+    >
+      <button
+        class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white"
+        @click="catalog.dietary = []; catalog.excludedAllergens = []"
       >
-        <button
-          class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-          @click="catalog.dietary = []; catalog.excludedAllergens = []"
+        {{ i18n.t('catalog.filter.clear') }}
+      </button>
+    </EmptyState>
+
+    <div v-for="entry in visibleCanteens" :key="entry.canteen.id" class="space-y-2">
+      <h2 class="text-lg font-semibold tracking-tight text-ink-900">
+        {{ i18n.pick(entry.canteen.name_en, entry.canteen.name_zh) }}
+      </h2>
+      <p
+        v-if="i18n.pick(entry.canteen.desc_en, entry.canteen.desc_zh)"
+        class="text-[15px] text-ink-500"
+      >
+        {{ i18n.pick(entry.canteen.desc_en, entry.canteen.desc_zh) }}
+      </p>
+
+      <div class="space-y-2 pt-1">
+        <RouterLink
+          v-for="stall in entry.stalls"
+          :key="stall.id"
+          :to="`/stalls/${stall.id}`"
+          class="card flex items-center gap-3 p-3 transition hover:shadow-lift"
         >
-          {{ i18n.t('catalog.filter.clear') }}
-        </button>
-      </EmptyState>
-    </div>
+          <DishImage
+            class="w-20 shrink-0"
+            :src="stall.image_url"
+            :id="stall.id"
+            :alt="i18n.pick(stall.name_en, stall.name_zh)"
+            :seed="stall.name_en"
+            ratio="square"
+            rounded="rounded-xl"
+          />
 
-    <div v-else class="space-y-2">
-      <RouterLink
-        v-for="{ stall, canteen } in stallRows()"
-        :key="stall.id"
-        :to="`/stalls/${stall.id}`"
-        class="card flex items-center gap-3 p-3 transition hover:shadow-lift"
-      >
-        <DishImage
-          class="w-20 shrink-0"
-          :src="stall.image_url"
-          :id="stall.id"
-          :alt="i18n.pick(stall.name_en, stall.name_zh)"
-          :seed="stall.name_en"
-          ratio="square"
-          rounded="rounded-xl"
-        />
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium text-ink-900">
+              {{ i18n.pick(stall.name_en, stall.name_zh) }}
+            </p>
+            <p class="truncate text-[15px] text-ink-500">
+              {{ i18n.pick(entry.canteen.name_en, entry.canteen.name_zh) }}
+            </p>
+          </div>
 
-        <div class="min-w-0 flex-1">
-          <p class="truncate font-medium text-ink-900">{{ i18n.pick(stall.name_en, stall.name_zh) }}</p>
-          <p class="truncate text-[15px] text-ink-500">
-            {{ i18n.pick(canteen.name_en, canteen.name_zh) }}
-          </p>
-        </div>
-
-        <div class="shrink-0 text-right">
-          <p
-            class="text-[15px] font-medium"
-            :class="stall.is_open ? 'text-emerald-700' : 'text-ink-500'"
-          >
-            {{ i18n.t(stall.is_open ? 'catalog.open' : 'catalog.closed') }}
-          </p>
-          <p v-if="stall.next_slot_at" class="text-xs text-ink-500">
-            {{ i18n.t('wait.nextSlot', { time: pickTime(stall) }) }}
-          </p>
-        </div>
-      </RouterLink>
+          <div class="shrink-0 text-right">
+            <p
+              class="text-[15px] font-medium"
+              :class="stall.is_open ? 'text-emerald-700' : 'text-ink-500'"
+            >
+              {{ i18n.t(stall.is_open ? 'catalog.open' : 'catalog.closed') }}
+            </p>
+            <p v-if="stall.next_slot_at" class="text-xs text-ink-500">
+              {{ i18n.t('wait.nextSlot', { time: pickTime(stall) }) }}
+            </p>
+          </div>
+        </RouterLink>
+      </div>
     </div>
   </section>
 </template>

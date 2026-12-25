@@ -17,32 +17,32 @@ export const router = createRouter({
       path: '/',
       name: 'home',
       component: () => import('@/views/HomeView.vue'),
-      meta: { chrome: 'tabs', title: '', cartBar: true },
+      meta: { chrome: 'tabs', title: '', cartBar: true, requiresAuth: true },
     },
     {
       path: '/stalls/:id',
       name: 'stall',
       component: () => import('@/views/StallView.vue'),
       // The stall page has no title: the banner names the stall.
-      meta: { chrome: 'tabs', title: '', cartBar: true },
+      meta: { chrome: 'tabs', title: '', cartBar: true, requiresAuth: true },
     },
     {
       path: '/orders',
       name: 'orders',
       component: () => import('@/views/OrdersView.vue'),
-      meta: { chrome: 'tabs', title: 'nav.orders' },
+      meta: { chrome: 'tabs', title: 'nav.orders', requiresAuth: true },
     },
     {
       path: '/orders/:code',
       name: 'order',
       component: () => import('@/views/ReceiptView.vue'),
-      meta: { chrome: 'tabs', title: '' },
+      meta: { chrome: 'tabs', title: '', requiresAuth: true },
     },
     {
       path: '/me',
       name: 'me',
       component: () => import('@/views/MeView.vue'),
-      meta: { chrome: 'tabs', title: 'nav.me' },
+      meta: { chrome: 'tabs', title: 'nav.me', requiresAuth: true },
     },
     {
       path: '/checkout',

@@ -11,10 +11,15 @@ import { useI18nStore } from '@/stores/i18n'
  * The bottom sheet that opens when a dish is tapped: the option groups, a
  * quantity stepper, the running price and one big button at the bottom.
  */
-const props = defineProps<{
-  item: MenuItem | null
-  open: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    item: MenuItem | null
+    open: boolean
+    /** Why the dish cannot be added, if it cannot. */
+    disabledReason?: string
+  }>(),
+  { disabledReason: '' },
+)
 
 const emit = defineEmits<{ close: []; added: [] }>()
 
@@ -80,6 +85,10 @@ function isChosen(groupId: number, choiceId: number): boolean {
 
 async function addToCart(): Promise<void> {
   if (!props.item) return
+  if (props.disabledReason) {
+    error.value = props.disabledReason
+    return
+  }
   busy.value = true
   error.value = null
   try {
@@ -209,6 +218,14 @@ async function addToCart(): Promise<void> {
           </p>
         </div>
 
+        <!-- Why it cannot be added, when it cannot -->
+        <p
+          v-if="disabledReason"
+          class="shrink-0 bg-amber-50 px-5 py-2 text-center text-sm text-amber-800"
+        >
+          {{ disabledReason }}
+        </p>
+
         <!-- The price and the button, always visible -->
         <div
           class="flex shrink-0 items-center gap-4 border-t border-ink-100 bg-white px-5 py-4"
@@ -217,7 +234,13 @@ async function addToCart(): Promise<void> {
             <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
             <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(lineTotal) }}</p>
           </div>
-          <AppButton size="lg" class="min-w-0 flex-1" :loading="busy" @click="addToCart">
+          <AppButton
+            size="lg"
+            class="min-w-0 flex-1"
+            :loading="busy"
+            :disabled="Boolean(disabledReason)"
+            @click="addToCart"
+          >
             {{ i18n.t('cart.add') }}
           </AppButton>
         </div>
