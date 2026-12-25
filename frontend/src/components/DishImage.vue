@@ -25,9 +25,11 @@ const props = withDefaults(
     seed?: string
     /** The shape of the box. */
     ratio?: 'square' | 'photo' | 'wide'
+    /** Fill the parent instead of taking a ratio of your own. */
+    fill?: boolean
     rounded?: string
   }>(),
-  { src: null, alt: '', id: null, seed: '', ratio: 'photo', rounded: 'rounded-card' },
+  { src: null, alt: '', id: null, seed: '', ratio: 'photo', fill: false, rounded: 'rounded-card' },
 )
 
 const gradient = computed(() => gradientFor(props.id, props.seed || props.alt || 'OrderUp'))
@@ -42,12 +44,23 @@ const ratioClass = computed(
     })[props.ratio],
 )
 
+/**
+ * The box. When it fills its parent it takes no ratio of its own: an aspect
+ * ratio on a box with all four offsets set makes the browser use the ratio
+ * instead of filling, and the picture comes out narrower than the screen.
+ */
+const rootClasses = computed(() =>
+  props.fill
+    ? 'absolute inset-0 size-full overflow-hidden bg-ink-100'
+    : `relative overflow-hidden bg-ink-100 ${ratioClass.value} ${props.rounded}`,
+)
+
 const large = computed(() => imageUrl(props.src, 960))
 const srcset = computed(() => imageSrcset(props.src))
 </script>
 
 <template>
-  <div class="relative overflow-hidden bg-ink-100" :class="[ratioClass, rounded]">
+  <div :class="rootClasses">
     <img
       v-if="src"
       :src="large"
@@ -61,11 +74,16 @@ const srcset = computed(() => imageSrcset(props.src))
       class="size-full object-cover"
     />
 
+    <!--
+      The svg is positioned rather than sized: an svg with a viewBox has an
+      intrinsic ratio, so a height would make the width shrink to that ratio
+      instead of filling the box.
+    -->
     <svg
       v-else
       viewBox="0 0 400 300"
       preserveAspectRatio="xMidYMid slice"
-      class="size-full"
+      class="absolute inset-0 size-full"
       role="img"
       :aria-label="alt"
     >

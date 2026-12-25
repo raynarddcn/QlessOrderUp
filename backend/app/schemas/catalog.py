@@ -74,6 +74,11 @@ class StallSummaryOut(BaseModel):
     # What this stall serves, so the filters can work.
     dietary: list[str]
     allergens: list[str]
+    # Whether it can still take an order, and why not if it cannot.
+    can_order: bool
+    reason: str
+    preorder_for: str | None
+    opens_next: str | None
 
 
 class CanteenOut(BaseModel):
@@ -116,6 +121,11 @@ class StallOut(BaseModel):
     next_slot_at: str | None
     is_busy: bool
     message: str
+    # Whether it can still take an order, and why not if it cannot.
+    can_order: bool
+    reason: str
+    preorder_for: str | None
+    opens_next: str | None
     hours: list[OpeningHourOut]
 
 

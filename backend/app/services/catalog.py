@@ -139,6 +139,10 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
                         **slot_service.wait_summary(
                             db, stall, is_open(stall, hours.get(stall.id, []))
                         ),
+                        # Whether it can still take an order.
+                        **slot_service.orderability(
+                            db, stall, is_open(stall, hours.get(stall.id, [])), hours.get(stall.id, [])
+                        ),
                         # What this stall serves, so the filters can work.
                         **tags.get(stall.id, {"dietary": [], "allergens": []}),
                     }
@@ -170,6 +174,7 @@ def get_stall(db: Session, stall_id: int) -> dict | None:
         "pause_orders": stall.pause_orders,
         "is_open": is_open(stall, hours),
         **slot_service.wait_summary(db, stall, is_open(stall, hours)),
+        **slot_service.orderability(db, stall, is_open(stall, hours), hours),
         "hours": [
             {
                 "weekday": entry.weekday,

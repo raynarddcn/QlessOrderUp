@@ -64,6 +64,11 @@ export interface StallSummary {
   /** What this stall serves, so the filters can work. */
   dietary: string[]
   allergens: string[]
+  /** Whether it can still take an order, and why not if it cannot. */
+  can_order: boolean
+  reason: 'open' | 'preorder' | 'closed' | 'paused'
+  preorder_for: string | null
+  opens_next: string | null
 }
 
 export interface Canteen {
@@ -100,6 +105,10 @@ export interface Stall {
   next_slot_at: string | null
   is_busy: boolean
   message: string
+  can_order: boolean
+  reason: 'open' | 'preorder' | 'closed' | 'paused'
+  preorder_for: string | null
+  opens_next: string | null
   hours: OpeningHour[]
 }
 

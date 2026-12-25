@@ -1,38 +1,31 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import type { MenuItem } from '@/api/types'
+import { mergedWeek, slotTime, todayHours } from '@/api/hours'
 import DishImage from '@/components/DishImage.vue'
 import DishSheet from '@/components/DishSheet.vue'
 import MenuItemCard from '@/components/MenuItemCard.vue'
-import WaitBadge from '@/components/WaitBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 
+/**
+ * The stall page: the banner with the name on it, one row of information
+ * (the status and today's hours), the category chips, and the menu.
+ */
 const route = useRoute()
 const catalog = useCatalogStore()
 const i18n = useI18nStore()
 
 const stallId = Number(route.params.id)
 
-const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const WEEKDAYS_ZH = ['一', '二', '三', '四', '五', '六', '日']
-
 const selectedDish = ref<MenuItem | null>(null)
 const dishOpen = ref(false)
-
-function openDish(item: MenuItem): void {
-  if (!item.is_available) return
-  selectedDish.value = item
-  dishOpen.value = true
-}
-
-const itemCount = computed(() =>
-  catalog.menu.reduce((total, category) => total + category.items.length, 0),
-)
+const weekOpen = ref(false)
+const selectedCategory = ref<number | null>(null)
 
 onMounted(async () => {
   await catalog.loadFilters()
@@ -46,103 +39,191 @@ watch(
   },
   { deep: true },
 )
+
+const categories = computed(() =>
+  catalog.menu
+    .filter((category) => category.items.length > 0)
+    .map((category) => ({ id: category.id, name: i18n.pick(category.name_en, category.name_zh) })),
+)
+
+const visibleCategories = computed(() =>
+  selectedCategory.value === null
+    ? catalog.menu
+    : catalog.menu.filter((category) => category.id === selectedCategory.value),
+)
+
+const itemCount = computed(() =>
+  visibleCategories.value.reduce((total, category) => total + category.items.length, 0),
+)
+
+const today = computed(() =>
+  catalog.stall ? todayHours(catalog.stall.hours, i18n.lang) : '',
+)
+
+const week = computed(() => (catalog.stall ? mergedWeek(catalog.stall.hours, i18n.lang) : []))
+
+/** One row of information: the status, and when it is open today. */
+const statusLine = computed(() => {
+  const stall = catalog.stall
+  if (!stall) return ''
+  const parts: string[] = []
+
+  if (stall.pause_orders) {
+    // Paused: the stall is open, but not taking orders.
+    parts.push(i18n.t('wait.paused'))
+    if (today.value) parts.push(today.value)
+    return parts.join(' · ')
+  }
+
+  if (stall.is_open) {
+    parts.push(i18n.t('catalog.open'))
+    if (today.value) parts.push(today.value)
+    return parts.join(' · ')
+  }
+
+  if (stall.can_order && stall.preorder_for) {
+    // Closed, but there is a pickup time left today: you can still order.
+    parts.push(i18n.t('catalog.preorderFor', { time: slotTime(stall.preorder_for, i18n.lang) }))
+    if (today.value) parts.push(today.value)
+    return parts.join(' · ')
+  }
+
+  // Closed with nothing left today: say when it opens again. Today's hours
+  // are in the past by now, so they are not worth repeating.
+  if (stall.opens_next) {
+    parts.push(
+      i18n.t('catalog.opensNext', {
+        time: new Date(stall.opens_next).toLocaleString(i18n.isZh ? 'zh-TW' : 'en-GB', {
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }),
+    )
+  } else {
+    parts.push(i18n.t('catalog.closed'))
+  }
+  return parts.join(' · ')
+})
+
+function openDish(item: MenuItem): void {
+  if (!item.is_available) return
+  if (catalog.stall && !catalog.stall.can_order) return
+  selectedDish.value = item
+  dishOpen.value = true
+}
 </script>
 
 <template>
-  <section class="space-y-5">
-    <RouterLink
-      to="/"
-      class="inline-flex items-center gap-1 text-sm font-medium text-brand-700 transition hover:text-brand-800"
-    >
-      <span aria-hidden="true">&larr;</span>
-      {{ i18n.t('catalog.backToCanteens') }}
-    </RouterLink>
-
-    <!-- The stall -->
-    <div class="card overflow-hidden">
-      <div class="relative">
+  <section class="space-y-4">
+    <!-- The banner: the name of the stall is on it -->
+    <div class="relative -mx-4 overflow-hidden">
+      <!--
+        The picture fills the 128 px band. It cannot simply be given a
+        height: an aspect ratio on a box with a definite height makes the
+        width shrink to the ratio instead of filling the screen.
+      -->
+      <div class="relative h-32">
         <DishImage
+          fill
           :src="catalog.stall?.image_url"
+          :id="catalog.stall?.id"
           :alt="catalog.stall ? i18n.pick(catalog.stall.name_en, catalog.stall.name_zh) : ''"
           :seed="catalog.stall?.name_en"
-          ratio="wide"
-          rounded="rounded-none"
         />
-        <!-- The status is shown once, in the info row below the banner. -->
       </div>
 
-      <div class="p-4">
-        <h1 class="text-xl font-semibold tracking-tight text-ink-900">
+      <!-- The scrim, so the text is readable over any picture -->
+      <div
+        class="absolute inset-0 bg-gradient-to-t from-ink-900/70 via-ink-900/20 to-transparent"
+        aria-hidden="true"
+      />
+
+      <div class="absolute inset-x-0 bottom-0 p-4">
+        <h1 class="truncate text-xl font-semibold text-white">
           {{
             catalog.stall
               ? i18n.pick(catalog.stall.name_en, catalog.stall.name_zh)
               : i18n.t('common.loading')
           }}
         </h1>
-        <p v-if="catalog.stall" class="mt-0.5 text-sm text-ink-500">
+        <p v-if="catalog.stall" class="truncate text-[15px] text-white/80">
           {{ i18n.pick(catalog.stall.canteen_name_en, catalog.stall.canteen_name_zh) }}
-        </p>
-
-        <div v-if="catalog.stall" class="mt-2 flex items-center gap-2">
-          <WaitBadge
-            :wait-minutes="catalog.stall.wait_minutes"
-            :is-open="catalog.stall.is_open"
-            :pause-orders="catalog.stall.pause_orders"
-            :message="catalog.stall.message"
-          />
-          <span v-if="catalog.stall.next_slot_at" class="text-xs text-ink-500">
-            {{
-              i18n.t('wait.nextSlot', {
-                time: new Date(catalog.stall.next_slot_at).toLocaleTimeString(
-                  i18n.isZh ? 'zh-TW' : 'en-GB',
-                  { hour: '2-digit', minute: '2-digit' },
-                ),
-              })
-            }}
-          </span>
-        </div>
-
-        <p
-          v-if="catalog.stall && i18n.pick(catalog.stall.desc_en, catalog.stall.desc_zh)"
-          class="mt-3 text-sm text-ink-600"
-        >
-          {{ i18n.pick(catalog.stall.desc_en, catalog.stall.desc_zh) }}
-        </p>
-
-        <div v-if="catalog.stall?.hours.length" class="mt-4 flex flex-wrap gap-1.5">
-          <span
-            v-for="hour in catalog.stall.hours"
-            :key="hour.weekday"
-            class="rounded-lg bg-ink-100 px-2.5 py-1 text-xs text-ink-600"
-          >
-            {{ i18n.isZh ? WEEKDAYS_ZH[hour.weekday] : WEEKDAYS_EN[hour.weekday] }}
-            {{ hour.open_time }}–{{ hour.close_time }}
-          </span>
-        </div>
-
-        <p
-          v-if="catalog.stall?.pause_orders"
-          class="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800"
-        >
-          {{ i18n.t('catalog.pauseNotice') }}
         </p>
       </div>
     </div>
 
+    <!-- One row of information: the status and today's hours -->
+    <div v-if="catalog.stall" class="flex items-center justify-between gap-2">
+      <p class="min-w-0 truncate text-[15px] text-ink-600">{{ statusLine }}</p>
+
+      <button
+        v-if="week.length"
+        type="button"
+        class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm text-ink-600 transition hover:bg-ink-100"
+        :aria-expanded="weekOpen"
+        @click="weekOpen = !weekOpen"
+      >
+        {{ i18n.t('catalog.hours') }}
+        <span class="text-xs" aria-hidden="true">{{ weekOpen ? '▾' : '▸' }}</span>
+      </button>
+    </div>
+
+    <!-- The week, when the arrow is pressed -->
+    <ul v-if="weekOpen" class="card space-y-1 p-3 text-sm text-ink-600">
+      <li v-for="line in week" :key="line">{{ line }}</li>
+    </ul>
+
+    <!-- The category chips -->
+    <div
+      v-if="categories.length > 1"
+      class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <button
+        class="min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition"
+        :class="
+          selectedCategory === null
+            ? 'border-brand-600 bg-brand-600 text-white'
+            : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
+        "
+        @click="selectedCategory = null"
+      >
+        {{ i18n.t('catalog.all') }}
+      </button>
+      <button
+        v-for="category in categories"
+        :key="category.id ?? 'other'"
+        class="min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition"
+        :class="
+          selectedCategory === category.id
+            ? 'border-brand-600 bg-brand-600 text-white'
+            : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
+        "
+        @click="selectedCategory = category.id"
+      >
+        {{ category.name }}
+      </button>
+    </div>
+
     <!-- The menu -->
-    <div v-if="catalog.loading" class="grid gap-3 sm:grid-cols-2">
+    <div v-if="catalog.loading" class="grid gap-3 md:grid-cols-2">
       <SkeletonCard v-for="index in 4" :key="index" :lines="1" />
     </div>
 
-    <div v-for="category in catalog.menu" :key="category.id ?? 'other'" class="space-y-3">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500">
+    <div v-for="category in visibleCategories" :key="category.id ?? 'other'" class="space-y-2">
+      <h2
+        v-if="categories.length > 1"
+        class="text-sm font-semibold uppercase tracking-wide text-ink-500"
+      >
         {{ i18n.pick(category.name_en, category.name_zh) }}
       </h2>
-      <div class="grid gap-3 md:grid-cols-2">
+
+      <div class="grid gap-2 md:grid-cols-2">
         <MenuItemCard
           v-for="item in category.items"
           :key="item.id"
           :item="item"
+          :disabled="!catalog.stall?.can_order"
           @click="openDish(item)"
         />
       </div>

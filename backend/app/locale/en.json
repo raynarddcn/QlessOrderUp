@@ -51,7 +51,10 @@
   "catalog.stockLeft": "{count} left",
   "catalog.unlimited": "In stock",
   "catalog.dietary.asReported": "as reported by the vendor",
-  "catalog.hours": "Opening hours",
+  "catalog.hours": "Hours",
+  "catalog.all": "All",
+  "catalog.preorderFor": "Preorder for {time}",
+  "catalog.opensNext": "Opens {time}",
   "catalog.pauseNotice": "This stall is not taking orders at the moment.",
   "catalog.backToCanteens": "All canteens",
 

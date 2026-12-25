@@ -176,6 +176,87 @@ def wait_summary(db: Session, stall: Stall, is_open: bool = True) -> dict:
     }
 
 
+def next_opening(hours: list[StallHour], now: datetime | None = None) -> datetime | None:
+    """When the stall next opens.
+
+    Used when the stall is closed and there is no pickup time left today:
+    the customer is told when it opens again.
+    """
+    moment = now or local_now()
+    weekday = moment.weekday()
+
+    candidates: list[datetime] = []
+    for day_offset in range(8):
+        day = moment.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=day_offset)
+        for entry in hours:
+            if entry.weekday != day.weekday() or entry.is_closed:
+                continue
+            try:
+                opens = time.fromisoformat(entry.open_time)
+                closes = time.fromisoformat(entry.close_time)
+            except ValueError:
+                continue
+            start = day.replace(hour=opens.hour, minute=opens.minute)
+            end = day.replace(hour=closes.hour, minute=closes.minute)
+            if start > moment and end > start:
+                candidates.append(start)
+
+    return min(candidates) if candidates else None
+
+
+def orderability(
+    db: Session,
+    stall: Stall,
+    is_open: bool,
+    hours: list[StallHour],
+) -> dict:
+    """Whether this stall can still take an order, and why not if it cannot.
+
+    A closed stall still takes orders when it has a pickup time left
+    today -- that is the "preorder" case. When there is no time left, the
+    customer is told when it opens again.
+    """
+    now = local_now()
+    today = now.date()
+
+    if stall.pause_orders:
+        return {
+            "can_order": False,
+            "reason": "paused",
+            "preorder_for": None,
+            "opens_next": None,
+        }
+
+    if is_open:
+        return {
+            "can_order": True,
+            "reason": "open",
+            "preorder_for": None,
+            "opens_next": None,
+        }
+
+    # Closed: is there a pickup slot left today?
+    for slot in available_slots(db, stall):
+        if slot["free_slots"] <= 0:
+            continue
+        start = datetime.fromisoformat(slot["slot_start"])
+        if start.date() == today and start > now:
+            return {
+                "can_order": True,
+                "reason": "preorder",
+                "preorder_for": slot["slot_start"],
+                "opens_next": None,
+            }
+
+    opening = next_opening(hours, now)
+    return {
+        "can_order": False,
+        "reason": "closed",
+        "preorder_for": None,
+        "opens_next": opening.isoformat() if opening else None,
+    }
+
+
 def check_slot_free(db: Session, slot: PickupSlot) -> None:
     """Refuse a slot that is already full."""
     if slot.is_closed:

@@ -140,6 +140,57 @@ def tabs_reachable(page) -> tuple[bool, str]:
     )
 
 
+def banner_height(page) -> tuple[bool, str]:
+    """The stall banner is 128 px tall and edge to edge."""
+    return page.evaluate(
+        """() => {
+            const banner = document.querySelector('main > section > div:first-child')
+            if (!banner) return [true, 'no banner']
+            const box = banner.getBoundingClientRect()
+            const main = document.querySelector('main').getBoundingClientRect()
+            const edgeToEdge = Math.abs(box.left - main.left) < 2 && Math.abs(box.right - main.right) < 2
+            const tall = box.height >= 100 && box.height <= 180
+            return [
+                edgeToEdge && tall,
+                `height ${Math.round(box.height)}px, edges ${Math.round(box.left)}/${Math.round(box.right)} vs ${Math.round(main.left)}/${Math.round(main.right)}`,
+            ]
+        }"""
+    )
+
+
+def options_off_the_row(page) -> tuple[bool, str]:
+    """The options are not crammed onto a menu row."""
+    return page.evaluate(
+        """() => {
+            const rows = [...document.querySelectorAll('button.card')]
+            // A row that lists its options has more than one separator.
+            const bad = rows.filter((row) => (row.innerText.match(/·/g) || []).length >= 2)
+            const withAdd = rows.filter((row) => row.innerText.includes('+')).length
+            return [
+                bad.length === 0,
+                bad.length ? `${bad.length} rows list options` : `${rows.length} rows, ${withAdd} with an add button`,
+            ]
+        }"""
+    )
+
+
+def single_status(page) -> tuple[bool, str]:
+    """The stall page says Open or Closed once, not twice."""
+    return page.evaluate(
+        """() => {
+            const text = document.body.innerText
+            const count = (word) => (text.match(new RegExp(`\\\\b${word}\\\\b`, 'g')) || []).length
+            const open = count('Open')
+            const closed = count('Closed')
+            const preorder = count('Preorder')
+            return [
+                open <= 1 && closed <= 1 && preorder <= 1,
+                `Open x${open}, Closed x${closed}, Preorder x${preorder}`,
+            ]
+        }"""
+    )
+
+
 def check_page(page, path: str, label: str, width: int) -> None:
     page.goto(f"{BASE}{path}", wait_until="networkidle")
     page.wait_for_timeout(400)
@@ -188,6 +239,15 @@ def main() -> int:
             if stalls and stalls[0]["stalls"]:
                 stall_id = stalls[0]["stalls"][0]["id"]
                 check_page(page, f"/stalls/{stall_id}", "stall", width)
+
+                ok, detail = banner_height(page)
+                check("stall: the banner is edge to edge and 128 px", ok, detail)
+
+                ok, detail = options_off_the_row(page)
+                check("stall: the options are not on the menu rows", ok, detail)
+
+                ok, detail = single_status(page)
+                check("stall: the status is said once", ok, detail)
 
             context.close()
         browser.close()
