@@ -3,11 +3,37 @@
 How each kind of person actually uses the app, and what to do when
 something goes wrong.
 
+- [Getting in](#getting-in)
 - [For customers](#for-customers)
 - [For stall vendors](#for-stall-vendors)
 - [For administrators](#for-administrators)
 - [Running it](#running-it)
 - [When something is wrong](#when-something-is-wrong)
+
+---
+
+# Getting in
+
+| You are | How you get in |
+| --- | --- |
+| **A consumer** | Any verified `@gapp.nthu.edu.tw` address, with **Sign in with Google**. |
+| **A vendor** | Your address has to be approved first (see below), then use **Sign in as a vendor**. Your address does **not** have to be an NTHU one. |
+| **An administrator** | Your address has to be in `ADMIN_EMAILS` in `.env`, then either sign-in button works. |
+
+**To make somebody a vendor:** sign in as an administrator, open **Admin →
+Vendor approvals**, add the address, and press **Approve**. Pick the stall
+they run in the same step. The address is then allowed to sign in as a vendor.
+
+**To make somebody an administrator:** put the address in `ADMIN_EMAILS` in
+`.env` and restart the server — the list is read when the server starts.
+`mise run seed` creates the account for the first address in the list.
+
+**Why there are two Google buttons:** an OAuth client created inside the NTHU
+Workspace only accepts that Workspace's accounts, so Google turns a vendor
+away at the consent screen before the app ever sees them. **Sign in as a
+vendor** uses a second client, created in a personal Google Cloud project, and
+accepts any Google account. Until you have made that second client, the
+vendor button falls back to the ordinary one.
 
 ---
 

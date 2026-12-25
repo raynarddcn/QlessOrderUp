@@ -69,6 +69,7 @@
   "state.error.title": "剛才沒有成功",
   "state.error.description": "伺服器沒有回應，請檢查網路後再試一次。",
   "auth.signInWithGoogle": "使用 Google 登入",
+  "auth.signInAsVendor": "以攤販身分登入",
   "auth.rejected": "此帳號無權使用 OrderUp。",
   "auth.googleNotConfigured": "此伺服器尚未設定 Google 登入。",
   "auth.demoTitle": "示範登入",

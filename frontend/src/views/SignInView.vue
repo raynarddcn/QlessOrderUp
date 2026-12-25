@@ -27,6 +27,10 @@ const landing: Record<Role, string> = {
   admin: '/admin',
 }
 
+function signInAsVendor(): void {
+  window.location.href = '/api/auth/google/vendor/login'
+}
+
 async function devSignIn(): Promise<void> {
   error.value = null
   try {
@@ -62,6 +66,21 @@ async function devSignIn(): Promise<void> {
         @click="session.signInWithGoogle()"
       >
         {{ i18n.t('auth.signInWithGoogle') }}
+      </AppButton>
+
+      <!--
+        A vendor does not have an NTHU account, so they sign in through the
+        second Google client, which is not tied to the NTHU Workspace.
+      -->
+      <AppButton
+        block
+        size="md"
+        variant="secondary"
+        class="mt-2"
+        :disabled="!session.config?.google_oauth_configured"
+        @click="signInAsVendor"
+      >
+        {{ i18n.t('auth.signInAsVendor') }}
       </AppButton>
 
       <p

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.core.errors import AuthError, PermissionError_
-from app.core.oauth import get_oauth_registry
+from app.core.oauth import CONSUMER_CLIENT, client_configured, client_for, get_oauth_registry
 from app.core.security import (
     SESSION_COOKIE,
     clear_session_cookie,
@@ -98,28 +98,72 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
     return Response(status_code=204)
 
 
+def _callback_path(kind: str) -> str:
+    """Where Google sends the browser back to."""
+    if kind == "vendor":
+        return "/api/auth/google/vendor/callback"
+    return "/api/auth/google/callback"
+
+
+async def _start_google(request: Request, kind: str) -> RedirectResponse:
+    """Send the browser to Google's consent screen."""
+    if not client_configured(kind):
+        raise AuthError(
+            "Google sign-in is not configured. Set GOOGLE_CLIENT_ID and "
+            "GOOGLE_CLIENT_SECRET in .env."
+        )
+
+    settings = get_settings()
+    name = client_for(kind)
+    redirect_uri = f"{settings.public_base_url.rstrip('/')}{_callback_path(kind)}"
+
+    # The student client is told to prefer the NTHU domain; the vendor
+    # client gets no hint at all, so any Google account works.
+    extra = {"hd": settings.google_hd} if name == CONSUMER_CLIENT else {}
+    client = getattr(get_oauth_registry(), name)
+    return await client.authorize_redirect(request, redirect_uri, **extra)
+
+
 @router.get("/google/login")
 async def google_login(request: Request) -> RedirectResponse:
-    """Start the Google OAuth flow."""
-    registry = get_oauth_registry()
-    if registry is None:
-        raise AuthError(
-            "Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env."
-        )
-    settings = get_settings()
-    redirect_uri = f"{settings.public_base_url.rstrip('/')}/api/auth/google/callback"
-    return await registry.google.authorize_redirect(request, redirect_uri, hd=settings.google_hd)
+    """Start the Google OAuth flow for a student or a member of staff."""
+    return await _start_google(request, "consumer")
+
+
+@router.get("/google/vendor/login")
+async def google_vendor_login(request: Request) -> RedirectResponse:
+    """Start the Google OAuth flow for a vendor.
+
+    It uses the second client, which accepts any Google account -- a vendor
+    does not have an NTHU one.
+    """
+    return await _start_google(request, "vendor")
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)) -> RedirectResponse:
     """Finish the Google OAuth flow and start a session."""
-    registry = get_oauth_registry()
-    if registry is None:
-        raise AuthError("Google OAuth is not configured.")
+    return await _finish_google(request, db, "consumer")
+
+
+@router.get("/google/vendor/callback")
+async def google_vendor_callback(
+    request: Request, db: Session = Depends(get_db)
+) -> RedirectResponse:
+    """Finish the Google OAuth flow for a vendor."""
+    return await _finish_google(request, db, "vendor")
+
+
+async def _finish_google(request: Request, db: Session, kind: str) -> RedirectResponse:
+    """Exchange the code for a token and sign the customer in."""
+    if not client_configured(kind):
+        raise AuthError("Google sign-in is not configured.")
+
+    name = client_for(kind)
+    client = getattr(get_oauth_registry(), name)
 
     try:
-        token = await registry.google.authorize_access_token(request)
+        token = await client.authorize_access_token(request)
     except OAuthError as error:
         # A stale state, a replayed code or a declined consent screen all
         # land here. Send the browser back to the sign-in page with the
@@ -130,7 +174,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)) -> Re
     info = token.get("userinfo") or {}
     if not info:
         try:
-            userinfo = await registry.google.userinfo(token=token)
+            userinfo = await client.userinfo(token=token)
         except OAuthError as error:  # pragma: no cover - network dependent
             logger.warning("Could not read the Google profile: %s", error)
             return _failure_redirect(error)

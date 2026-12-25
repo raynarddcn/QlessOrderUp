@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_hd: str = "gapp.nthu.edu.tw"
 
+    # A second client, for vendors and administrators, whose accounts are not
+    # NTHU ones. It has to be created in a personal Google Cloud project: a
+    # client inside a Workspace only accepts that Workspace's accounts.
+    # Leave it empty to use the ordinary client for everybody.
+    google_vendor_client_id: str = ""
+    google_vendor_client_secret: str = ""
+
     # --- LINE Pay ---------------------------------------------------------
     line_pay_channel_id: str = ""
     line_pay_channel_secret: str = ""
@@ -117,6 +124,10 @@ class Settings(BaseSettings):
     @property
     def google_oauth_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def google_vendor_oauth_configured(self) -> bool:
+        return bool(self.google_vendor_client_id and self.google_vendor_client_secret)
 
     @property
     def line_pay_configured(self) -> bool:

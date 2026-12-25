@@ -199,3 +199,43 @@ def test_demo_login_also_attaches_the_vendor_to_their_stall(
     body = client.get("/api/auth/me").json()
     assert body["role"] == ROLE_VENDOR
     assert body["stall_ids"] == [stall.id]
+
+
+def test_a_vendor_address_does_not_have_to_be_an_nthu_one(db: Session) -> None:
+    """Vendors are not limited to the NTHU domain."""
+    db.add(VendorApplication(email="chef@gmail.com", status="approved"))
+    db.commit()
+
+    assert resolve_role(db, "chef@gmail.com", True) == ROLE_VENDOR
+
+
+def test_the_vendor_sign_in_falls_back_to_the_ordinary_client(monkeypatch) -> None:
+    """Without a second client, the vendor button still works."""
+    from app.core import oauth
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "google_vendor_client_id", "", raising=False)
+    monkeypatch.setattr(settings, "google_vendor_client_secret", "", raising=False)
+
+    assert oauth.client_for("vendor") == oauth.CONSUMER_CLIENT
+
+
+def test_the_vendor_client_is_used_when_it_is_configured(monkeypatch) -> None:
+    """With a second client, the vendor button uses it."""
+    from app.core import oauth
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "google_vendor_client_id", "vendor-id", raising=False)
+    monkeypatch.setattr(settings, "google_vendor_client_secret", "vendor-secret", raising=False)
+
+    assert oauth.client_for("vendor") == oauth.VENDOR_CLIENT
+    assert oauth.client_configured("vendor") is True
+
+
+def test_the_student_client_keeps_the_nthu_hint() -> None:
+    """The student sign-in is pre-filtered to the NTHU domain."""
+    from app.core import oauth
+
+    assert oauth.client_for("consumer") == oauth.CONSUMER_CLIENT
