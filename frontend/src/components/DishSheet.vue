@@ -98,34 +98,47 @@ async function addToCart(): Promise<void> {
   <Teleport to="body">
     <div
       v-if="open && item"
-      class="fixed inset-0 z-50 flex items-end bg-ink-900/40"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40"
       @click.self="emit('close')"
     >
-      <div class="sheet max-h-[85vh] w-full overflow-y-auto pb-[max(1rem,var(--safe-bottom))]">
-        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 bg-white px-5 pt-5">
-          <div class="min-w-0">
-            <h2 class="truncate text-lg font-semibold text-ink-900">
-              {{ i18n.pick(item.name_en, item.name_zh) }}
-            </h2>
-            <p class="text-sm text-ink-500">{{ format(item.price_twd) }}</p>
+      <!--
+        The sheet is a column: the heading and the price bar stay put, and
+        only the options scroll. On a phone the price is therefore always
+        visible, and nothing can push the sheet wider than the screen.
+      -->
+      <div
+        class="sheet flex max-h-[92vh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
+      >
+        <div class="shrink-0 px-5 pt-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="truncate text-lg font-semibold text-ink-900">
+                {{ i18n.pick(item.name_en, item.name_zh) }}
+              </h2>
+              <p class="text-sm text-ink-500">{{ format(item.price_twd) }}</p>
+            </div>
+            <button
+              class="-mr-2 -mt-1 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
+              @click="emit('close')"
+            >
+              &times;
+            </button>
           </div>
-          <button
-            class="-mr-1 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
-            @click="emit('close')"
-          >
-            &times;
-          </button>
         </div>
 
-        <div class="space-y-5 px-5 py-4">
+        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
           <!-- The option groups -->
           <div v-for="group in item.option_groups" :key="group.id" class="space-y-2">
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <h3 class="text-sm font-semibold text-ink-900">
                 {{ i18n.pick(group.name_en, group.name_zh) }}
               </h3>
               <span class="text-xs text-ink-400">
-                {{ group.selection_type === 'single' ? i18n.t('vendor.pickOne') : i18n.t('vendor.pickAny') }}
+                {{
+                  group.selection_type === 'single'
+                    ? i18n.t('vendor.pickOne')
+                    : i18n.t('vendor.pickAny')
+                }}
                 <template v-if="group.is_required"> · *</template>
               </span>
             </div>
@@ -144,25 +157,26 @@ async function addToCart(): Promise<void> {
                 :disabled="!choice.is_available"
                 @click="toggle(group.id, choice.id, group.selection_type === 'single')"
               >
-                <span class="flex items-center gap-2.5">
+                <span class="flex min-w-0 items-center gap-2.5">
                   <span
-                    class="flex size-5 items-center justify-center border"
-                    :class="
-                      group.selection_type === 'single'
-                        ? 'rounded-full'
-                        : 'rounded'
-                    "
+                    class="flex size-5 shrink-0 items-center justify-center border"
+                    :class="group.selection_type === 'single' ? 'rounded-full' : 'rounded'"
                     :style="
                       isChosen(group.id, choice.id)
                         ? 'border-color: var(--color-brand-600); background: var(--color-brand-600)'
                         : 'border-color: var(--color-ink-300)'
                     "
                   >
-                    <span v-if="isChosen(group.id, choice.id)" class="size-1.5 rounded-full bg-white" />
+                    <span
+                      v-if="isChosen(group.id, choice.id)"
+                      class="size-1.5 rounded-full bg-white"
+                    />
                   </span>
-                  <span class="text-sm">{{ i18n.pick(choice.name_en, choice.name_zh) }}</span>
+                  <span class="min-w-0 break-words text-sm">
+                    {{ i18n.pick(choice.name_en, choice.name_zh) }}
+                  </span>
                 </span>
-                <span v-if="choice.price_delta_twd" class="text-sm tabular-nums text-ink-500">
+                <span v-if="choice.price_delta_twd" class="shrink-0 text-sm tabular-nums text-ink-500">
                   {{ formatDelta(choice.price_delta_twd) }}
                 </span>
               </button>
@@ -170,9 +184,9 @@ async function addToCart(): Promise<void> {
           </div>
 
           <!-- The quantity -->
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-3">
             <h3 class="text-sm font-semibold text-ink-900">{{ i18n.t('common.quantity') }}</h3>
-            <div class="flex items-center gap-3">
+            <div class="flex shrink-0 items-center gap-3">
               <button
                 class="size-9 rounded-full border border-ink-200 text-lg leading-none transition hover:bg-ink-50"
                 :disabled="quantity <= 1"
@@ -195,13 +209,15 @@ async function addToCart(): Promise<void> {
           </p>
         </div>
 
-        <!-- The price and the button, pinned at the bottom -->
-        <div class="sticky bottom-0 flex items-center gap-4 border-t border-ink-100 bg-white px-5 py-4">
-          <div class="min-w-0">
+        <!-- The price and the button, always visible -->
+        <div
+          class="flex shrink-0 items-center gap-4 border-t border-ink-100 bg-white px-5 py-4"
+        >
+          <div class="min-w-0 shrink-0">
             <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
             <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(lineTotal) }}</p>
           </div>
-          <AppButton size="lg" class="flex-1" :loading="busy" @click="addToCart">
+          <AppButton size="lg" class="min-w-0 flex-1" :loading="busy" @click="addToCart">
             {{ i18n.t('cart.add') }}
           </AppButton>
         </div>

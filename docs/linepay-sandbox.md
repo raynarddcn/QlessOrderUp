@@ -10,23 +10,38 @@ Everything the payment code needs, **verified against the live sandbox** on
 
 ## Getting the credentials
 
-1. Sign in at the [LINE Developers Console](https://developers.line.biz/console/).
-2. Create a provider if you do not have one, then create a **channel**
-   (the type does not matter for the sandbox).
-3. In the channel, open **LINE Pay** and enable it. The sandbox is free and
-   does not need a merchant application.
-4. Go to **Developer tools → Manage Link Key**, press **View** and confirm
-   the verification code that is emailed to you.
-5. The page shows the **channel ID** and the **channel secret key**.
+**The sandbox does not know your Developers Console channel.** A channel id
+from the LINE Developers Console is not a merchant to the sandbox, and the
+sandbox answers `1104 Merchant not found` for it. The sandbox has its own
+accounts, with their own channel id and secret.
+
+To get them:
+
+1. **Create a sandbox account** —
+   <https://pay.line.me/jp/developers/techsupport/sandbox/creation?locale=en_US>
+   — and submit the form. (One sandbox account per email address.)
+2. The sandbox account details arrive **by email**.
+3. Sign in to the **LINE Pay Console** (<https://pay.line.me/login>) with
+   those emailed details.
+4. Open the **Channel ID & SK Guide** and take the **channel ID** and the
+   **channel secret key** from there.
+5. **Register the payment server's IP** as a permitted endpoint. The sandbox
+   only answers from an address you have whitelisted, so a request from
+   anywhere else is refused.
 
 Put them in `.env`:
 
 ```
-LINE_PAY_CHANNEL_ID=1234567890
+LINE_PAY_CHANNEL_ID=1234567890123456
 LINE_PAY_CHANNEL_SECRET=xxxxxxxxxxxxxxxx
 ```
 
 `.env` is gitignored, so the secret never enters the repository.
+
+> If you have **joined LINE Pay as a merchant** you may use your real
+> channel id and secret against the sandbox instead — but then the
+> sandbox has to know your merchant, which is the same thing as above.
+> Either way, `mise run check-linepay` is the way to find out.
 
 ## What the sandbox actually serves
 

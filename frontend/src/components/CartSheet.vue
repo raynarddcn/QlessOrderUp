@@ -30,14 +30,17 @@ const grouped = computed(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-50 flex items-end bg-ink-900/40"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40"
       @click.self="emit('close')"
     >
-      <div class="sheet max-h-[80vh] w-full overflow-y-auto pb-[max(1rem,var(--safe-bottom))]">
-        <div class="sticky top-0 z-10 flex items-center justify-between bg-white px-5 pt-5">
+      <!-- The heading and the total stay put; only the lines scroll. -->
+      <div
+        class="sheet flex max-h-[88vh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
+      >
+        <div class="flex shrink-0 items-center justify-between px-5 pt-5">
           <h2 class="text-lg font-semibold text-ink-900">{{ i18n.t('cart.title') }}</h2>
           <button
-            class="-mr-1 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
+            class="-mr-2 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
             @click="emit('close')"
           >
             &times;
@@ -51,18 +54,18 @@ const grouped = computed(() => {
           icon="🛒"
         />
 
-        <div v-else class="space-y-4 px-5 py-4">
+        <div v-else class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
           <div v-for="group in grouped" :key="group.stallId" class="space-y-2">
             <div
               v-for="item in group.items"
               :key="item.id"
-              class="flex items-start justify-between gap-3 rounded-xl border border-ink-100 p-3"
+              class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-ink-100 p-3"
             >
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium text-ink-900">
+                <p class="break-words text-sm font-medium text-ink-900">
                   {{ i18n.pick(item.name_en, item.name_zh) }}
                 </p>
-                <p v-if="item.options.length" class="mt-0.5 text-xs text-ink-500">
+                <p v-if="item.options.length" class="mt-0.5 break-words text-xs text-ink-500">
                   {{
                     item.options
                       .map((option) => i18n.pick(option.name_en, option.name_zh))
@@ -106,15 +109,14 @@ const grouped = computed(() => {
 
         <div
           v-if="!cart.isEmpty"
-          class="sticky bottom-0 flex items-center gap-4 border-t border-ink-100 bg-white px-5 py-4"
+          class="flex shrink-0 items-center gap-4 border-t border-ink-100 bg-white px-5 py-4"
         >
-          <div class="min-w-0">
+          <div class="min-w-0 shrink-0">
             <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
             <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(cart.total) }}</p>
           </div>
-          <AppButton size="lg" class="flex-1" @click="emit('checkout')">
-            {{ i18n.t('cart.checkout') }}
-          </AppButton>
+          <AppButton size="lg" class="min-w-0 flex-1" @click="emit('checkout')">
+            {{ i18n.t('cart.checkout') }}</AppButton>
         </div>
       </div>
     </div>

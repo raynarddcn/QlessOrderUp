@@ -58,7 +58,20 @@ def test_the_check_character_survives_case_and_dashes() -> None:
 def test_the_stall_short_code_comes_from_the_name() -> None:
     assert order_code.stall_short_code("Fresh Rice Bowls") == "FR"
     assert order_code.stall_short_code("Drinks") == "DR"
-    assert order_code.stall_short_code("") == "--"
+    assert order_code.stall_short_code("") == "XX"
+
+
+def test_the_short_code_skips_the_words_without_letters() -> None:
+    """*Noodles & Soups* must not become ``N&``."""
+    assert order_code.stall_short_code("Noodles & Soups") == "NS"
+    assert order_code.stall_short_code("Sandwiches & Toast") == "ST"
+    assert order_code.stall_short_code("Drinks & Snacks") == "DS"
+
+
+def test_the_short_code_is_always_readable() -> None:
+    for name in ("Noodles & Soups", "Fresh Rice Bowls", "Drinks", "&", "A & B"):
+        code = order_code.stall_short_code(name)
+        assert code.isalnum(), f"{name!r} produced {code!r}"
 
 
 def test_the_pickup_number_is_readable() -> None:

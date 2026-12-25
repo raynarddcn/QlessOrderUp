@@ -78,12 +78,18 @@ def stall_short_code(name: str) -> str:
     """The short code of a stall, e.g. ``FR`` for *Fresh Rice Bowls*.
 
     It is derived from the English name so that no extra column is needed.
-    The first letters of the first two words are used; a one-word name gets
-    its first two letters.
+    The first letters of the first two **words** are used; a one-word name
+    gets its first two letters. Words without letters in them -- the ``&``
+    in *Noodles & Soups*, say -- are skipped, or the code comes out as
+    ``N&`` and the customer is left staring at it.
     """
     words = [word for word in (name or "").replace("-", " ").split() if word]
+    # Only the words that carry letters can give a letter.
+    words = [word for word in words if any(character.isalpha() for character in word)]
     if not words:
-        return "--"
+        # No letters to work with: a readable placeholder, so the pickup
+        # label is never something like "---1".
+        return "XX"
     if len(words) == 1:
         letters = words[0][:SHORT_CODE_LENGTH]
     else:
