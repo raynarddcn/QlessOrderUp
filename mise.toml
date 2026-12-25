@@ -80,6 +80,10 @@ run = [".\\.venv\\Scripts\\python.exe scripts/check_demo_flow.py"]
 description = "Verify the LINE Pay sandbox credentials against the live sandbox"
 run = [".\\.venv\\Scripts\\python.exe scripts/check_linepay.py"]
 
+[tasks.check-oauth-redirects]
+description = "Print the redirect URIs to register in the Google Cloud console"
+run = [".\\.venv\\Scripts\\python.exe scripts/check_oauth_redirects.py"]
+
 [tasks.check-ui]
 description = "The UI acceptance check: phone and tablet widths, with screenshots"
 run = [".\\.venv\\Scripts\\python.exe scripts/check_ui.py"]

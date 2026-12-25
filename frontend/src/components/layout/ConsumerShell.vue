@@ -34,6 +34,9 @@ const emit = defineEmits<{ openCart: [] }>()
 
 const isHome = computed(() => route.path === '/')
 
+/** The sign-in pages show the app name, not a back arrow. */
+const showLogo = computed(() => isHome.value || route.meta.logo === true)
+
 /** The language you switch *to*. */
 const languageButton = computed(() => (i18n.isZh ? 'EN' : '中'))
 
@@ -59,7 +62,7 @@ const cartLabel = computed(() =>
     >
       <div class="mx-auto flex h-14 max-w-[960px] items-center justify-between gap-3 px-4">
         <RouterLink
-          v-if="isHome"
+          v-if="showLogo"
           to="/"
           class="text-lg font-semibold tracking-tight text-brand-700"
         >
