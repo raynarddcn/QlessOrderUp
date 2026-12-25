@@ -197,7 +197,7 @@ function hideDish(): void {
         <div class="flex items-start justify-between gap-2">
           <p class="text-sm font-medium text-ink-800">
             {{ i18n.pick(group.name_en, group.name_zh) }}
-            <span class="text-xs font-normal text-ink-400">
+            <span class="text-xs font-normal text-ink-500">
               · {{ group.selection_type }} · max {{ group.max_selections }}
             </span>
           </p>
@@ -217,7 +217,7 @@ function hideDish(): void {
           >
             <span>
               {{ i18n.pick(choice.name_en, choice.name_zh) }}
-              <span v-if="choice.price_delta_twd" class="text-ink-400">
+              <span v-if="choice.price_delta_twd" class="text-ink-500">
                 ({{ choice.price_delta_twd > 0 ? '+' : '' }}NT${{ choice.price_delta_twd }})
               </span>
             </span>

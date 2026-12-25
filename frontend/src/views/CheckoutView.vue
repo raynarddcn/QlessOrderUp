@@ -247,7 +247,7 @@ onUnmounted(() => window.clearInterval(ticker))
         <div class="min-w-0">
           <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
           <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(cart.total) }}</p>
-          <p class="text-[11px] tabular-nums text-ink-400">
+          <p class="text-[11px] tabular-nums text-ink-500">
             {{ i18n.t('checkout.heldFor', { time: countdownLabel }) }}
           </p>
         </div>

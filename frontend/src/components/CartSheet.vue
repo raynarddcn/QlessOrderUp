@@ -35,12 +35,12 @@ const grouped = computed(() => {
     >
       <!-- The heading and the total stay put; only the lines scroll. -->
       <div
-        class="sheet flex max-h-[88vh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
+        class="sheet flex max-h-[88dvh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
       >
         <div class="flex shrink-0 items-center justify-between px-5 pt-5">
           <h2 class="text-lg font-semibold text-ink-900">{{ i18n.t('cart.title') }}</h2>
           <button
-            class="-mr-2 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
+            class="-mr-2 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-500 transition hover:bg-ink-100"
             @click="emit('close')"
           >
             &times;

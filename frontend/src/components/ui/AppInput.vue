@@ -26,10 +26,10 @@ const model = defineModel<string | number>()
       :min="min"
       :step="step"
       :disabled="disabled"
-      class="w-full rounded-xl border px-3 py-2.5 text-sm transition placeholder:text-ink-400 disabled:bg-ink-50 disabled:text-ink-400"
+      class="w-full rounded-xl border px-3 py-2.5 text-base transition placeholder:text-ink-500 disabled:bg-ink-50 disabled:text-ink-500"
       :class="error ? 'border-rose-300 focus:border-rose-500' : 'border-ink-200 focus:border-brand-500'"
     />
     <span v-if="error" class="mt-1 block text-xs text-rose-600">{{ error }}</span>
-    <span v-else-if="hint" class="mt-1 block text-xs text-ink-400">{{ hint }}</span>
+    <span v-else-if="hint" class="mt-1 block text-xs text-ink-500">{{ hint }}</span>
   </label>
 </template>

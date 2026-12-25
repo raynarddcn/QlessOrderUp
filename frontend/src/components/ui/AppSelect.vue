@@ -18,12 +18,12 @@ const model = defineModel<string | number | null>()
     <select
       v-model="model"
       :disabled="disabled"
-      class="w-full appearance-none rounded-xl border bg-white px-3 py-2.5 text-sm transition disabled:bg-ink-50"
+      class="w-full appearance-none rounded-xl border bg-white px-3 py-2.5 text-base transition disabled:bg-ink-50"
       :class="error ? 'border-rose-300' : 'border-ink-200 focus:border-brand-500'"
     >
       <slot />
     </select>
     <span v-if="error" class="mt-1 block text-xs text-rose-600">{{ error }}</span>
-    <span v-else-if="hint" class="mt-1 block text-xs text-ink-400">{{ hint }}</span>
+    <span v-else-if="hint" class="mt-1 block text-xs text-ink-500">{{ hint }}</span>
   </label>
 </template>

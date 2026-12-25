@@ -34,8 +34,8 @@
   --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.06), 0 12px 32px rgb(15 23 42 / 0.12);
 
   --font-sans:
-    'Inter', system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei',
-    sans-serif;
+    'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang TC', 'Noto Sans TC',
+    'Microsoft JhengHei', sans-serif;
 }
 
 @layer base {

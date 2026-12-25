@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { gradientFor, imageSrcset, imageUrl, textHash } from './media.ts'
+import { GRADIENTS, gradientFor, imageSrcset, imageUrl, textHash } from './media.ts'
 
 describe('the image URL convention', () => {
   it('builds the two sizes of a stored picture', () => {
@@ -28,19 +28,28 @@ describe('the image URL convention', () => {
 })
 
 describe('the placeholder gradient', () => {
-  it('gives the same name the same colours', () => {
-    assert.deepEqual(gradientFor('Chicken Rice'), gradientFor('Chicken Rice'))
+  it('picks the colour by the id, so a rename does not change it', () => {
+    assert.deepEqual(gradientFor(7), gradientFor(7))
+    assert.notDeepEqual(gradientFor(7), gradientFor(8))
   })
 
-  it('gives different names different colours', () => {
-    assert.notDeepEqual(gradientFor('Chicken Rice'), gradientFor('Braised Pork Rice'))
+  it('wraps around the six gradients', () => {
+    assert.deepEqual(gradientFor(0), gradientFor(GRADIENTS.length))
+    assert.deepEqual(gradientFor(1), gradientFor(GRADIENTS.length + 1))
+  })
+
+  it('falls back to the name when there is no id', () => {
+    assert.deepEqual(gradientFor(null, 'Chicken Rice'), gradientFor(null, 'Chicken Rice'))
+    assert.notDeepEqual(gradientFor(null, 'Chicken Rice'), gradientFor(null, 'Braised Pork Rice'))
+  })
+
+  it('always picks one of the six', () => {
+    for (let id = 0; id < 20; id += 1) {
+      assert.ok(GRADIENTS.includes(gradientFor(id)))
+    }
   })
 
   it('hashes the same way every time', () => {
     assert.equal(textHash('OrderUp'), textHash('OrderUp'))
-  })
-
-  it('copes with an empty name', () => {
-    assert.match(gradientFor('').from, /^hsl\(/)
   })
 })

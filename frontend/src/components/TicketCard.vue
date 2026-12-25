@@ -111,19 +111,19 @@ const pickupTime = computed(() => {
           </span>
         </div>
 
-        <p class="mt-1 font-mono text-xs text-ink-400">{{ ticket.order_code }}</p>
+        <p class="mt-1 font-mono text-xs text-ink-500">{{ ticket.order_code }}</p>
 
         <ul class="mt-2 space-y-1">
           <li v-for="(item, index) in ticket.items" :key="index" class="text-sm text-ink-700">
             <span class="font-medium">{{ item.quantity }} ×</span>
             {{ i18n.pick(item.name_en, item.name_zh) }}
-            <span v-if="item.options.length" class="text-xs text-ink-400">
+            <span v-if="item.options.length" class="text-xs text-ink-500">
               ({{ item.options.map((o) => i18n.pick(o.name_en, o.name_zh)).join(', ') }})
             </span>
           </li>
         </ul>
 
-        <p class="mt-2 text-xs text-ink-400">
+        <p class="mt-2 text-xs text-ink-500">
           {{ i18n.t('queue.pickedFor', { time: pickupTime }) }}
           · {{ format(ticket.total_twd) }}
         </p>
@@ -154,7 +154,7 @@ const pickupTime = computed(() => {
 
       <span
         v-if="ticket.status === 'cash_due' && !ticket.can_mark_no_show"
-        class="text-xs text-ink-400"
+        class="text-xs text-ink-500"
       >
         {{ i18n.t('queue.noShowTooEarly') }}
       </span>

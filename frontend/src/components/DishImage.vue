@@ -19,16 +19,18 @@ const props = withDefaults(
   defineProps<{
     src?: string | null
     alt?: string
-    /** The name the placeholder colours are derived from. */
+    /** The id the placeholder colour is picked from. */
+    id?: number | null
+    /** The name, used when there is no id. */
     seed?: string
     /** The shape of the box. */
     ratio?: 'square' | 'photo' | 'wide'
     rounded?: string
   }>(),
-  { src: null, alt: '', seed: '', ratio: 'photo', rounded: 'rounded-card' },
+  { src: null, alt: '', id: null, seed: '', ratio: 'photo', rounded: 'rounded-card' },
 )
 
-const gradient = computed(() => gradientFor(props.seed || props.alt || 'OrderUp'))
+const gradient = computed(() => gradientFor(props.id, props.seed || props.alt || 'OrderUp'))
 const gradientId = computed(() => `g-${Math.random().toString(36).slice(2, 9)}`)
 
 const ratioClass = computed(

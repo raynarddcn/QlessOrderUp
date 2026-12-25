@@ -8,6 +8,7 @@ import { useMoney } from '@/composables/useMoney'
 import { useI18nStore } from '@/stores/i18n'
 
 const props = defineProps<{ item: MenuItem }>()
+const emit = defineEmits<{ click: [] }>()
 
 const i18n = useI18nStore()
 const { format } = useMoney()
@@ -33,13 +34,21 @@ const optionSummary = computed(() =>
 </script>
 
 <template>
-  <article
-    class="card flex gap-3 overflow-hidden p-3 transition"
+  <!--
+    The card is the button itself: a button cannot shrink below its content,
+    so a wrapper button around the card made the whole row overflow the
+    screen on a phone.
+  -->
+  <button
+    type="button"
+    class="card flex w-full min-w-0 gap-3 overflow-hidden p-3 text-left transition"
     :class="soldOut ? 'opacity-60' : 'hover:shadow-lift'"
+    @click="emit('click')"
   >
     <DishImage
       class="w-24 shrink-0 sm:w-28"
       :src="item.image_url"
+      :id="item.id"
       :alt="i18n.pick(item.name_en, item.name_zh)"
       :seed="item.name_en"
       ratio="square"
@@ -70,14 +79,14 @@ const optionSummary = computed(() =>
         >
           {{ i18n.t('catalog.soldOut') }}
         </span>
-        <span v-else class="text-xs text-ink-400">{{ stockLabel }}</span>
+        <span v-else class="text-xs text-ink-500">{{ stockLabel }}</span>
 
         <DietaryBadges :dietary="item.dietary_flags" :allergens="item.allergens" />
       </div>
 
-      <p v-if="optionSummary" class="mt-auto truncate pt-1.5 text-xs text-ink-400">
+      <p v-if="optionSummary" class="mt-auto truncate pt-1.5 text-xs text-ink-500">
         {{ optionSummary }}
       </p>
     </div>
-  </article>
+  </button>
 </template>

@@ -107,7 +107,7 @@ async function addToCart(): Promise<void> {
         visible, and nothing can push the sheet wider than the screen.
       -->
       <div
-        class="sheet flex max-h-[92vh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
+        class="sheet flex max-h-[90dvh] w-full max-w-full flex-col overflow-hidden pb-[max(0.5rem,var(--safe-bottom))]"
       >
         <div class="shrink-0 px-5 pt-5">
           <div class="flex items-start justify-between gap-3">
@@ -118,7 +118,7 @@ async function addToCart(): Promise<void> {
               <p class="text-sm text-ink-500">{{ format(item.price_twd) }}</p>
             </div>
             <button
-              class="-mr-2 -mt-1 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-400 transition hover:bg-ink-100"
+              class="-mr-2 -mt-1 shrink-0 rounded-full px-3 py-1 text-2xl leading-none text-ink-500 transition hover:bg-ink-100"
               @click="emit('close')"
             >
               &times;
@@ -133,7 +133,7 @@ async function addToCart(): Promise<void> {
               <h3 class="text-sm font-semibold text-ink-900">
                 {{ i18n.pick(group.name_en, group.name_zh) }}
               </h3>
-              <span class="text-xs text-ink-400">
+              <span class="text-xs text-ink-500">
                 {{
                   group.selection_type === 'single'
                     ? i18n.t('vendor.pickOne')

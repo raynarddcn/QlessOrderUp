@@ -17,7 +17,7 @@ const props = withDefaults(
   { description: '', seed: '', icon: '' },
 )
 
-const gradient = gradientFor(props.seed || props.title)
+const gradient = gradientFor(null, props.seed || props.title)
 </script>
 
 <template>

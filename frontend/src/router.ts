@@ -2,64 +2,83 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useSessionStore, type Role } from '@/stores/session'
 
+/**
+ * The chrome of a route:
+ *
+ * - `tabs` — the consumer pages: the top bar, the cart bar and the tab bar.
+ * - `plain` — sign-in and payment: the top bar only, no tab bar.
+ * - `staff` — the vendor and administrator pages: the top bar only; their
+ *   own bar comes with the vendor board.
+ */
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
       path: '/',
       name: 'home',
-      component: () => import('@/views/CanteenListView.vue'),
+      component: () => import('@/views/HomeView.vue'),
+      meta: { chrome: 'tabs', title: '', cartBar: true },
     },
     {
       path: '/stalls/:id',
       name: 'stall',
       component: () => import('@/views/StallView.vue'),
-    },
-    {
-      path: '/status',
-      name: 'status',
-      component: () => import('@/views/StatusView.vue'),
-    },
-    {
-      path: '/checkout',
-      name: 'checkout',
-      component: () => import('@/views/CheckoutView.vue'),
-      meta: { requiresAuth: true },
+      // The stall page has no title: the banner names the stall.
+      meta: { chrome: 'tabs', title: '', cartBar: true },
     },
     {
       path: '/orders',
       name: 'orders',
       component: () => import('@/views/OrdersView.vue'),
-      meta: { requiresAuth: true },
+      meta: { chrome: 'tabs', title: 'nav.orders' },
     },
     {
       path: '/orders/:code',
       name: 'order',
       component: () => import('@/views/ReceiptView.vue'),
-      meta: { requiresAuth: true },
+      meta: { chrome: 'tabs', title: '' },
+    },
+    {
+      path: '/me',
+      name: 'me',
+      component: () => import('@/views/MeView.vue'),
+      meta: { chrome: 'tabs', title: 'nav.me' },
+    },
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('@/views/CheckoutView.vue'),
+      meta: { chrome: 'plain', title: 'checkout.title' },
     },
     {
       path: '/signin',
       name: 'signin',
       component: () => import('@/views/SignInView.vue'),
+      meta: { chrome: 'plain', title: 'nav.signIn' },
+    },
+    {
+      path: '/status',
+      name: 'status',
+      component: () => import('@/views/StatusView.vue'),
+      meta: { chrome: 'plain', title: 'nav.status' },
     },
     {
       path: '/vendor',
       name: 'vendor',
       component: () => import('@/views/VendorMenuView.vue'),
-      meta: { requiresRole: 'vendor' },
+      meta: { chrome: 'staff', title: 'vendor.menu', requiresRole: 'vendor' },
     },
     {
       path: '/vendor/queue',
       name: 'vendor-queue',
       component: () => import('@/views/VendorQueueView.vue'),
-      meta: { requiresRole: 'vendor' },
+      meta: { chrome: 'staff', title: 'vendor.queue', requiresRole: 'vendor' },
     },
     {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),
-      meta: { requiresRole: 'admin' },
+      meta: { chrome: 'staff', title: 'nav.admin', requiresRole: 'admin' },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

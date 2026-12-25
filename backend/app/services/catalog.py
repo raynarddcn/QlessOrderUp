@@ -73,6 +73,38 @@ def _stall_hours(db: Session, stall_ids: list[int]) -> dict[int, list[StallHour]
     return grouped
 
 
+def stall_tags(db: Session, stall_ids: list[int]) -> dict[int, dict[str, list[str]]]:
+    """What each stall serves: the dietary flags and allergens of its dishes.
+
+    The home screen filters stalls by these -- "show me somewhere without
+    peanut" needs to know what each stall uses.
+    """
+    if not stall_ids:
+        return {}
+
+    items = db.scalars(
+        select(MenuItem).where(
+            MenuItem.stall_id.in_(stall_ids),
+            MenuItem.is_hidden.is_(False),
+            MenuItem.is_available.is_(True),
+        )
+    ).all()
+
+    tags: dict[int, dict[str, set[str]]] = {}
+    for item in items:
+        entry = tags.setdefault(item.stall_id, {"dietary": set(), "allergens": set()})
+        entry["dietary"].update(loads_list(item.dietary_flags))
+        entry["allergens"].update(loads_list(item.allergens))
+
+    return {
+        stall_id: {
+            "dietary": sorted(entry["dietary"]),
+            "allergens": sorted(entry["allergens"]),
+        }
+        for stall_id, entry in tags.items()
+    }
+
+
 def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
     """Every canteen with a summary of its stalls."""
     statement = select(Canteen).order_by(Canteen.sort_order, Canteen.id)
@@ -82,6 +114,7 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
 
     stall_ids = [stall.id for canteen in canteens for stall in canteen.stalls]
     hours = _stall_hours(db, stall_ids)
+    tags = stall_tags(db, stall_ids)
 
     result: list[dict] = []
     for canteen in canteens:
@@ -106,6 +139,8 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
                         **slot_service.wait_summary(
                             db, stall, is_open(stall, hours.get(stall.id, []))
                         ),
+                        # What this stall serves, so the filters can work.
+                        **tags.get(stall.id, {"dietary": [], "allergens": []}),
                     }
                     for stall in stalls
                 ],

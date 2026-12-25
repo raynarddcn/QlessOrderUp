@@ -71,6 +71,9 @@ class StallSummaryOut(BaseModel):
     next_slot_at: str | None
     is_busy: bool
     message: str
+    # What this stall serves, so the filters can work.
+    dietary: list[str]
+    allergens: list[str]
 
 
 class CanteenOut(BaseModel):

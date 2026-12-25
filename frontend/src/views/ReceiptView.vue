@@ -136,7 +136,7 @@ onUnmounted(() => stop?.())
           >
             <span class="min-w-0 text-ink-700">
               {{ item.quantity }} × {{ i18n.pick(item.name_en, item.name_zh) }}
-              <span v-if="item.options.length" class="text-xs text-ink-400">
+              <span v-if="item.options.length" class="text-xs text-ink-500">
                 ({{ item.options.map((o) => i18n.pick(o.name_en, o.name_zh)).join(', ') }})
               </span>
             </span>

@@ -347,7 +347,7 @@ onMounted(load)
             <tr v-for="event in noShows" :key="event.id" class="border-t border-ink-100">
               <td class="px-4 py-3">
                 <p class="font-medium text-ink-800">{{ event.user_name || event.user_email }}</p>
-                <p class="text-xs text-ink-400">{{ event.reason || '—' }}</p>
+                <p class="text-xs text-ink-500">{{ event.reason || '—' }}</p>
               </td>
               <td class="px-4 py-3">
                 <AppBadge :tone="event.is_active ? 'danger' : 'neutral'">
@@ -378,7 +378,7 @@ onMounted(load)
             <tr v-for="user in users" :key="user.id" class="border-t border-ink-100">
               <td class="px-4 py-3">
                 <p class="font-medium text-ink-800">{{ user.name || user.email }}</p>
-                <p class="text-xs text-ink-400">{{ user.email }}</p>
+                <p class="text-xs text-ink-500">{{ user.email }}</p>
               </td>
               <td class="px-4 py-3">
                 <AppBadge :tone="user.cash_banned ? 'danger' : 'neutral'">

@@ -61,6 +61,9 @@ export interface StallSummary {
   next_slot_at: string | null
   is_busy: boolean
   message: string
+  /** What this stall serves, so the filters can work. */
+  dietary: string[]
+  allergens: string[]
 }
 
 export interface Canteen {

@@ -9,7 +9,6 @@ import MenuItemCard from '@/components/MenuItemCard.vue'
 import WaitBadge from '@/components/WaitBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
-import StatusPill from '@/components/ui/StatusPill.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 
@@ -69,12 +68,7 @@ watch(
           ratio="wide"
           rounded="rounded-none"
         />
-        <div class="absolute bottom-3 left-3">
-          <StatusPill
-            :tone="catalog.stall?.is_open ? 'success' : 'neutral'"
-            :label="i18n.t(catalog.stall?.is_open ? 'catalog.open' : 'catalog.closed')"
-          />
-        </div>
+        <!-- The status is shown once, in the info row below the banner. -->
       </div>
 
       <div class="p-4">
@@ -96,7 +90,7 @@ watch(
             :pause-orders="catalog.stall.pause_orders"
             :message="catalog.stall.message"
           />
-          <span v-if="catalog.stall.next_slot_at" class="text-xs text-ink-400">
+          <span v-if="catalog.stall.next_slot_at" class="text-xs text-ink-500">
             {{
               i18n.t('wait.nextSlot', {
                 time: new Date(catalog.stall.next_slot_at).toLocaleTimeString(
@@ -144,16 +138,13 @@ watch(
       <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500">
         {{ i18n.pick(category.name_en, category.name_zh) }}
       </h2>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <button
+      <div class="grid gap-3 md:grid-cols-2">
+        <MenuItemCard
           v-for="item in category.items"
           :key="item.id"
-          type="button"
-          class="text-left"
+          :item="item"
           @click="openDish(item)"
-        >
-          <MenuItemCard :item="item" />
-        </button>
+        />
       </div>
     </div>
 

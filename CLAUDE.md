@@ -57,6 +57,7 @@ in `mise.toml` (Python 3.12, Node 22).
 | `mise run check-oauth-redirect` | Follow the sign-in redirect, check what Google answers |
 | `mise run check-demo` | Smoke-test the catalogue, the vendor flow, the pictures and the ordering |
 | `mise run check-linepay` | Verify the LINE Pay sandbox credentials against the live sandbox |
+| `mise run check-ui` | The UI acceptance check: phone and tablet widths, with screenshots |
 
 ## 3. The repository map
 
@@ -210,12 +211,35 @@ Both are made by `app/services/order_code.py`.
 
 ## 7. The interface rules
 
+The rules below come from `OrderUp_BUILD_SPEC.md` §3, which is the highest
+priority in that file. `mise run check-ui` enforces the measurable ones.
+
+- **One shell for every consumer page** — `components/layout/ConsumerShell.vue`.
+  No page sets its own width.
+- The **top bar** is 56 px and full width: the logo on Home, otherwise a
+  back arrow and the title; **one** language button, showing the language
+  you switch *to*. No sign-out here (it is on the Me page) and no
+  unlabelled status dots.
+- The **tab bar** — Home, Cart, Orders, Me — is fixed at the bottom on
+  every consumer page except sign-in and payment.
+- The **cart bar** ("View cart · 2 items · NT$180") sits above the tab bar,
+  only on the canteen and stall pages, and only when the cart has items.
+- The content is centred at **960 px** from 768 px and full width below
+  that; the menu lists are in two columns from 768 px.
+- **Nothing hides behind the fixed bars**, and the content is padded for
+  them plus `env(safe-area-inset-bottom)`.
+- `100dvh`, never `100vh`. Tap targets at least 44×44 px. **Body text at
+  least 15 px, inputs 16 px** (which also stops iOS zooming on focus).
+- **Grey text has to be readable** — `text-ink-400` is only 2.6:1 on white,
+  so it is not used; `text-ink-500` (4.8:1) is the lightest grey.
+- System fonts, including `PingFang TC` and `Microsoft JhengHei`.
 - **The design tokens live in `frontend/src/style.css`** (Tailwind v4's
   `@theme`): the brand palette, the ink greys, the radii and the shadows.
   Everything else is built from the shared kit in `components/ui/`, so a
   change to the card or the button changes the whole app at once.
-- **A dish with no photo shows a gradient**, drawn inline as SVG from a
-  hash of its name. It costs **zero requests**, so there is nothing to wait
+- **A dish with no photo shows a gradient**, drawn inline as SVG from one of
+  six fixed pairs picked by `id % 6` — so a dish keeps its colour even if
+  it is renamed. It costs **zero requests**, so there is nothing to wait
   for.
 - **A picture is resized once, on the machine that uploads it**, into a
   320 px and a 960 px version. The browser gets the small one on a phone

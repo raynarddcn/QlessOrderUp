@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
-import CartBar from '@/components/CartBar.vue'
 import CartSheet from '@/components/CartSheet.vue'
+import ConsumerShell from '@/components/layout/ConsumerShell.vue'
 import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
-import { useNotificationStore } from '@/stores/notifications'
-import type { AppNotification } from '@/stores/notifications'
+import { useNotificationStore, type AppNotification } from '@/stores/notifications'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSessionStore } from '@/stores/session'
 
@@ -18,30 +17,26 @@ const realtime = useRealtimeStore()
 const catalog = useCatalogStore()
 const cart = useCartStore()
 const notifications = useNotificationStore()
+const route = useRoute()
 const router = useRouter()
 
 const cartOpen = ref(false)
 
-const homeFor = computed(() => {
-  switch (session.user?.role) {
-    case 'admin':
-      return '/admin'
-    case 'vendor':
-      return '/vendor'
-    default:
-      return '/'
-  }
-})
+/** The chrome comes from the route: `tabs`, `plain` or `staff`. */
+const chrome = computed(() => (route.meta.chrome as 'tabs' | 'plain' | 'staff') ?? 'tabs')
+const title = computed(() => (route.meta.title as string) ?? '')
+const showCartBar = computed(() => route.meta.cartBar === true)
 
-async function signOut(): Promise<void> {
-  await session.signOut()
-  await router.push('/signin')
+async function goCheckout(): Promise<void> {
+  cartOpen.value = false
+  await router.push('/checkout')
 }
 
 // A vendor changes the menu; the customer view has to follow along.
 let stopListening: (() => void) | null = null
 
 onMounted(async () => {
+  await i18n.load(i18n.lang)
   await session.loadConfig()
   await session.loadUser()
   realtime.connect()
@@ -57,105 +52,19 @@ onMounted(async () => {
   })
 })
 
-async function goCheckout(): Promise<void> {
-  cartOpen.value = false
-  await router.push('/checkout')
-}
-
 onUnmounted(() => stopListening?.())
 </script>
 
 <template>
-  <div class="min-h-screen">
-    <header
-      class="sticky top-0 z-30 border-b border-ink-200 bg-white/90 backdrop-blur"
-      :style="{ paddingTop: 'var(--safe-top)' }"
-    >
-      <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-        <RouterLink :to="homeFor" class="text-lg font-semibold tracking-tight text-brand-700">
-          {{ i18n.t('app.name') }}
-        </RouterLink>
+  <ConsumerShell
+    :variant="chrome"
+    :title="title"
+    :cart-bar="showCartBar"
+    @open-cart="cartOpen = true"
+  >
+    <!-- A page that wants a full-bleed banner puts it first with "-mx-4". -->
+    <RouterView />
+  </ConsumerShell>
 
-        <nav class="flex items-center gap-2 text-sm">
-          <RouterLink to="/" class="hidden text-ink-600 transition hover:text-brand-700 sm:inline">
-            {{ i18n.t('nav.canteens') }}
-          </RouterLink>
-          <RouterLink
-            v-if="session.user"
-            to="/orders"
-            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
-          >
-            {{ i18n.t('nav.orders') }}
-          </RouterLink>
-          <RouterLink
-            v-if="session.user?.role === 'vendor'"
-            to="/vendor/queue"
-            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
-          >
-            {{ i18n.t('vendor.queue') }}
-          </RouterLink>
-          <RouterLink
-            v-if="session.user?.role === 'vendor'"
-            to="/vendor"
-            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
-          >
-            {{ i18n.t('vendor.menu') }}
-          </RouterLink>
-          <RouterLink
-            v-if="session.user?.role === 'admin'"
-            to="/admin"
-            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
-          >
-            {{ i18n.t('nav.admin') }}
-          </RouterLink>
-
-          <span
-            class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium"
-            :class="realtime.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-ink-200 text-ink-500'"
-            :title="realtime.connected ? 'Live updates connected' : 'Live updates disconnected'"
-          >
-            <span class="size-1.5 rounded-full bg-current" />
-            <span class="hidden sm:inline">
-              {{ i18n.t(realtime.connected ? 'nav.live' : 'nav.offline') }}
-            </span>
-          </span>
-
-          <button
-            class="rounded-lg border border-ink-200 px-2.5 py-1.5 font-medium text-ink-700 transition hover:bg-ink-50"
-            @click="i18n.setLang(i18n.isZh ? 'en' : 'zh_TW')"
-          >
-            {{ i18n.isZh ? 'EN' : '中文' }}
-          </button>
-
-          <template v-if="session.user">
-            <span
-              class="hidden rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 sm:inline"
-            >
-              {{ session.user.role }}
-            </span>
-            <button
-              class="rounded-lg border border-ink-200 px-2.5 py-1.5 font-medium text-ink-700 transition hover:bg-ink-50"
-              @click="signOut"
-            >
-              {{ i18n.t('nav.signOut') }}
-            </button>
-          </template>
-          <RouterLink
-            v-else
-            to="/signin"
-            class="rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white transition hover:bg-brand-700"
-          >
-            {{ i18n.t('nav.signIn') }}
-          </RouterLink>
-        </nav>
-      </div>
-    </header>
-
-    <main class="mx-auto max-w-6xl px-4 pb-24 pt-5">
-      <RouterView />
-    </main>
-
-    <CartBar @open="cartOpen = true" />
-    <CartSheet :open="cartOpen" @close="cartOpen = false" @checkout="goCheckout" />
-  </div>
+  <CartSheet :open="cartOpen" @close="cartOpen = false" @checkout="goCheckout" />
 </template>
