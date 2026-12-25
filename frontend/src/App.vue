@@ -7,6 +7,8 @@ import CartSheet from '@/components/CartSheet.vue'
 import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
+import { useNotificationStore } from '@/stores/notifications'
+import type { AppNotification } from '@/stores/notifications'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSessionStore } from '@/stores/session'
 
@@ -15,6 +17,7 @@ const session = useSessionStore()
 const realtime = useRealtimeStore()
 const catalog = useCatalogStore()
 const cart = useCartStore()
+const notifications = useNotificationStore()
 const router = useRouter()
 
 const cartOpen = ref(false)
@@ -46,6 +49,10 @@ onMounted(async () => {
 
   stopListening = realtime.on((payload) => {
     if (payload.event === 'menu.updated') void catalog.refresh()
+    if (payload.event === 'notification') {
+      const event = payload.data as unknown as AppNotification
+      notifications.show(event, i18n.lang)
+    }
   })
 })
 
@@ -78,6 +85,13 @@ onUnmounted(() => stopListening?.())
             class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
           >
             {{ i18n.t('nav.orders') }}
+          </RouterLink>
+          <RouterLink
+            v-if="session.user?.role === 'vendor'"
+            to="/vendor/queue"
+            class="hidden text-ink-600 transition hover:text-brand-700 sm:inline"
+          >
+            {{ i18n.t('vendor.queue') }}
           </RouterLink>
           <RouterLink
             v-if="session.user?.role === 'vendor'"

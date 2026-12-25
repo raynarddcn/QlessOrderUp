@@ -10,7 +10,7 @@ are handed out here.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,7 +21,9 @@ from app.db.types import utcnow
 from app.models.catalog import MenuItem, Stall
 from app.models.order import (
     Cart,
+    NoShowEvent,
     Order,
+    PickupSlot,
     StallPickupCounter,
     Ticket,
     TicketItem,
@@ -91,6 +93,7 @@ def create_order(
             status="pending",
             subtotal_twd=sum(line.unit_price_twd * line.quantity for line in stall_lines),
             total_twd=sum(line.line_total_twd for line in stall_lines),
+            pickup_slot_id=slot_ids.get(stall_id),
         )
         db.add(ticket)
         db.flush()
@@ -113,6 +116,12 @@ def create_order(
     db.commit()
     db.refresh(order)
 
+    # The moment after which the whole order counts as late: the last of the
+    # pickup times.
+    order.pickup_deadline_at = _pickup_deadline(db, order)
+    db.commit()
+    db.refresh(order)
+
     # The hold: the stock and the slots are reserved for ten minutes.
     hold_service.create_hold(db, order, cart, slot_ids)
     order.hold_expires_at = utcnow() + _minutes(hold_service.hold_minutes())
@@ -126,6 +135,163 @@ def _minutes(count: int):
     from datetime import timedelta
 
     return timedelta(minutes=count)
+
+
+def _pickup_deadline(db: Session, order: Order):
+    """The end of the last pickup slot of an order."""
+    from app.models.order import PickupSlot
+
+    deadline = None
+    for ticket in order.tickets:
+        if ticket.pickup_slot_id is None:
+            continue
+        slot = db.get(PickupSlot, ticket.pickup_slot_id)
+        if slot is None:
+            continue
+        end = slot.slot_start + timedelta(
+            minutes=db.get(Stall, slot.stall_id).slot_interval_minutes
+        )
+        if deadline is None or end > deadline:
+            deadline = end
+    return deadline
+
+
+#: The legal moves of a ticket. No refunds means no backwards moves: a
+#: picked-up ticket is finished for good.
+TICKET_FLOW: dict[str, set[str]] = {
+    "pending": set(),
+    "paid": {"cooking"},
+    "cash_due": {"cooking"},
+    "cooking": {"ready"},
+    "ready": {"picked_up"},
+    "picked_up": set(),
+    "no_show": set(),
+    "cancelled": set(),
+}
+
+#: How long after the pickup time a cash order may be marked as a no-show.
+NO_SHOW_GRACE_MINUTES = 30
+
+
+def move_ticket(db: Session, ticket: Ticket, new_status: str) -> Ticket:
+    """Move a ticket along, if the move is allowed."""
+    allowed = TICKET_FLOW.get(ticket.status, set())
+    if new_status not in allowed:
+        raise ConflictError(
+            f"A ticket that is '{ticket.status}' cannot become '{new_status}'.",
+            details={"from": ticket.status, "to": new_status, "allowed": sorted(allowed)},
+        )
+
+    ticket.status = new_status
+    if new_status == "ready":
+        ticket.ready_at = utcnow()
+    elif new_status == "picked_up":
+        ticket.picked_up_at = utcnow()
+
+    db.commit()
+    db.refresh(ticket)
+    _announce_ticket(db, ticket)
+    return ticket
+
+
+def mark_no_show(db: Session, ticket: Ticket, reporter: User, reason: str = "") -> Ticket:
+    """Mark a cash ticket as a no-show.
+
+    Only a cash order can be a no-show, and only 30 minutes after the pickup
+    time. The first one is a warning; the second disables cash for that
+    customer.
+    """
+    if ticket.status != "cash_due":
+        raise ConflictError(
+            "Only a cash order can be marked as a no-show.",
+            details={"status": ticket.status},
+        )
+
+    if ticket.pickup_slot_id is None:
+        raise ConflictError("This order has no pickup time, so it cannot be late.")
+
+    slot = db.get(PickupSlot, ticket.pickup_slot_id)
+    if slot is None:
+        raise ConflictError("This order has no pickup time, so it cannot be late.")
+
+    stall = db.get(Stall, slot.stall_id)
+    earliest = slot.slot_start + timedelta(
+        minutes=stall.slot_interval_minutes + NO_SHOW_GRACE_MINUTES
+    )
+    if utcnow() < earliest:
+        raise ConflictError(
+            "The customer can still collect the order.",
+            details={"earliest_mark_at": earliest.isoformat()},
+        )
+
+    ticket.status = "no_show"
+    ticket.no_show_at = utcnow()
+    db.commit()
+
+    customer = db.get(User, ticket.order.user_id)
+    customer.no_show_count += 1
+    if customer.no_show_count >= 2:
+        # The second one: cash is off for this customer. The account and
+        # LINE Pay keep working.
+        customer.cash_banned = True
+    db.commit()
+
+    db.add(
+        NoShowEvent(
+            ticket_id=ticket.id,
+            user_id=customer.id,
+            reported_by=reporter.id,
+            reason=reason,
+            is_active=True,
+        )
+    )
+    db.commit()
+
+    from app.services import notification as notification_service
+
+    notification_service.notify(
+        db,
+        customer.id,
+        type="order.no_show",
+        title_en="Your order was marked as a no-show",
+        title_zh="您的訂單被標記為未取餐",
+        body_en=(
+            "This is warning 1. A second no-show means you can no longer pay "
+            "with cash."
+            if customer.no_show_count == 1
+            else "Cash payment is now off for your account. LINE Pay still works."
+        ),
+        body_zh=(
+            "這是第一次警告。第二次未取餐將無法使用付現。"
+            if customer.no_show_count == 1
+            else "您的帳號已無法付現，仍可使用 LINE Pay。"
+        ),
+    )
+
+    _announce_ticket(db, ticket)
+    return ticket
+
+
+def _announce_ticket(db: Session, ticket: Ticket) -> None:
+    """Tell the queue and the customer that a ticket moved."""
+    order = ticket.order
+    payload = {
+        "ticket_id": ticket.id,
+        "order_code": order.code,
+        "status": ticket.status,
+        "pickup_label": (
+            order_code.format_pickup_number(
+                order_code.stall_short_code(
+                    db.get(Stall, ticket.stall_id).name_en if db.get(Stall, ticket.stall_id) else "--"
+                ),
+                ticket.pickup_number,
+            )
+            if ticket.pickup_number
+            else None
+        ),
+    }
+    broker.publish(f"stall:{ticket.stall_id}", "ticket.status", payload)
+    broker.publish(f"user:{order.user_id}", "ticket.status", payload)
 
 
 def _options_json(options: list[dict]) -> str:

@@ -175,6 +175,7 @@ CHECK('active','converted','abandoned'), `created_at`, `updated_at`
 | `status` | TEXT CHECK('pending','paid','cash_due','cooking','ready','picked_up','no_show','cancelled') | |
 | `subtotal_twd`, `total_twd` | INTEGER | |
 | `pickup_number` | INTEGER | Per stall, per day |
+| `pickup_slot_id` | INTEGER FK pickup_slots | The pickup time this ticket was booked for |
 | `ready_at`, `picked_up_at`, `no_show_at` | TEXT | |
 
 Status machine:

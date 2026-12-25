@@ -35,11 +35,35 @@ interface AdminCanteen {
   stalls: AdminStall[]
 }
 
+interface NoShowEvent {
+  id: number
+  ticket_id: number
+  user_id: number
+  user_email: string
+  user_name: string
+  reported_by: string
+  reason: string
+  is_active: boolean
+  created_at: string | null
+}
+
+interface AdminUser {
+  id: number
+  email: string
+  name: string
+  role: string
+  cash_banned: boolean
+  no_show_count: number
+  is_active: boolean
+}
+
 const i18n = useI18nStore()
 
-const tab = ref<'vendors' | 'canteens'>('vendors')
+const tab = ref<'vendors' | 'canteens' | 'no-shows'>('vendors')
 const applications = ref<VendorApplication[]>([])
 const canteens = ref<AdminCanteen[]>([])
+const noShows = ref<NoShowEvent[]>([])
+const users = ref<AdminUser[]>([])
 const email = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
@@ -55,15 +79,27 @@ const TONE: Record<string, 'warning' | 'success' | 'neutral'> = {
 
 async function load(): Promise<void> {
   try {
-    const [vendorList, canteenList] = await Promise.all([
+    const [vendorList, canteenList, noShowList, userList] = await Promise.all([
       api.get<VendorApplication[]>('/api/admin/vendor-applications'),
       api.get<AdminCanteen[]>('/api/admin/canteens'),
+      api.get<NoShowEvent[]>('/api/admin/no-shows'),
+      api.get<AdminUser[]>('/api/admin/users'),
     ])
     applications.value = vendorList
     canteens.value = canteenList
+    noShows.value = noShowList
+    users.value = userList
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
   }
+}
+
+function revertNoShow(id: number): void {
+  void run(() => api.post(`/api/admin/no-shows/${id}/revert`))
+}
+
+function liftBan(userId: number): void {
+  void run(() => api.post(`/api/admin/users/${userId}/lift-cash-ban`))
 }
 
 async function run(action: () => Promise<unknown>): Promise<void> {
@@ -143,6 +179,13 @@ onMounted(load)
       >
         {{ i18n.t('admin.canteens') }}
       </button>
+      <button
+        class="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition"
+        :class="tab === 'no-shows' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600'"
+        @click="tab = 'no-shows'"
+      >
+        {{ i18n.t('admin.noShows') }}
+      </button>
     </div>
 
     <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
@@ -203,7 +246,7 @@ onMounted(load)
     </template>
 
     <!-- The catalogue -->
-    <template v-else>
+    <template v-else-if="tab === 'canteens'">
       <div class="card p-4">
         <h2 class="text-sm font-semibold text-ink-900">{{ i18n.t('admin.addCanteen') }}</h2>
         <div class="mt-3 flex flex-wrap items-end gap-3">
@@ -282,6 +325,84 @@ onMounted(load)
         :description="i18n.t('state.noCanteens.description')"
         icon="🍜"
       />
+    </template>
+
+    <!-- The no-shows and the cash bans -->
+    <template v-else>
+      <div class="card overflow-hidden">
+        <h2 class="bg-ink-50 px-4 py-3 text-sm font-semibold text-ink-700">
+          {{ i18n.t('admin.noShows') }}
+        </h2>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-if="noShows.length === 0">
+              <td>
+                <EmptyState
+                  :title="i18n.t('state.noNoShows.title')"
+                  :description="i18n.t('state.noNoShows.description')"
+                  icon="✅"
+                />
+              </td>
+            </tr>
+            <tr v-for="event in noShows" :key="event.id" class="border-t border-ink-100">
+              <td class="px-4 py-3">
+                <p class="font-medium text-ink-800">{{ event.user_name || event.user_email }}</p>
+                <p class="text-xs text-ink-400">{{ event.reason || '—' }}</p>
+              </td>
+              <td class="px-4 py-3">
+                <AppBadge :tone="event.is_active ? 'danger' : 'neutral'">
+                  {{ event.is_active ? i18n.t('admin.active') : i18n.t('admin.reverted') }}
+                </AppBadge>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <AppButton
+                  v-if="event.is_active"
+                  size="sm"
+                  variant="secondary"
+                  @click="revertNoShow(event.id)"
+                >
+                  {{ i18n.t('admin.revert') }}
+                </AppButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card overflow-hidden">
+        <h2 class="bg-ink-50 px-4 py-3 text-sm font-semibold text-ink-700">
+          {{ i18n.t('admin.customers') }}
+        </h2>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-for="user in users" :key="user.id" class="border-t border-ink-100">
+              <td class="px-4 py-3">
+                <p class="font-medium text-ink-800">{{ user.name || user.email }}</p>
+                <p class="text-xs text-ink-400">{{ user.email }}</p>
+              </td>
+              <td class="px-4 py-3">
+                <AppBadge :tone="user.cash_banned ? 'danger' : 'neutral'">
+                  {{
+                    user.cash_banned
+                      ? i18n.t('admin.cashBanned')
+                      : i18n.t('admin.noShowCount', { count: user.no_show_count })
+                  }}
+                </AppBadge>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <AppButton
+                  v-if="user.cash_banned"
+                  size="sm"
+                  variant="secondary"
+                  @click="liftBan(user.id)"
+                >
+                  {{ i18n.t('admin.liftBan') }}
+                </AppButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>

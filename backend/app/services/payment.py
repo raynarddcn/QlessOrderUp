@@ -20,15 +20,58 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, NotFoundError, PaymentError
+from app.core.errors import ConflictError, NotFoundError, PaymentError, PermissionError_
 from app.core.events import EVENT_NOTIFICATION, broker
 from app.db.types import utcnow
-from app.models.order import Order, Payment
+from app.models.order import Order, Payment, Ticket
 from app.models.support import Notification
 from app.models.user import User
 from app.services import hold as hold_service
 from app.services import order as order_service
 from app.services.linepay import LinePayClient
+
+
+def check_cash_allowed(db: Session, user: User, total_twd: int) -> None:
+    """The rules for paying with cash.
+
+    Three of them, all checked on the server:
+
+    * a customer with a cash ban may not pay with cash -- but may still use
+      LINE Pay, and the account is never closed,
+    * only **one** unpaid cash order at a time,
+    * a cash order may not be more than the spending cap.
+    """
+    settings = get_settings()
+
+    if user.cash_banned:
+        raise PermissionError_(
+            "You cannot pay with cash at the moment. LINE Pay still works.",
+            details={"reason": "cash_banned"},
+        )
+
+    # An order that has been collected (or given up on) does not count any
+    # more -- only a cash order still waiting for the food does.
+    unpaid = db.scalar(
+        select(Order)
+        .join(Order.tickets)
+        .where(
+            Order.user_id == user.id,
+            Order.payment_method == "cash",
+            Order.payment_status == "cash_due",
+            Ticket.status.in_(["paid", "cash_due", "cooking", "ready"]),
+        )
+    )
+    if unpaid is not None:
+        raise ConflictError(
+            "You already have a cash order that has not been collected.",
+            details={"reason": "unpaid_cash_order", "order_code": unpaid.code},
+        )
+
+    if total_twd > settings.cash_spending_cap_twd:
+        raise ConflictError(
+            f"The cash limit is NT${settings.cash_spending_cap_twd}.",
+            details={"reason": "cash_limit", "limit": settings.cash_spending_cap_twd},
+        )
 
 
 def _packages(order: Order) -> list[dict]:

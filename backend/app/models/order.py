@@ -239,6 +239,14 @@ class Ticket(Base):
     subtotal_twd: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_twd: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     pickup_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The pickup time this ticket was booked for. The vendor needs it to
+    # know when the food is late, and the no-show rule ("30 minutes after
+    # the pickup time") is measured from it.
+    pickup_slot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pickup_slots.id", ondelete="SET NULL", name="fk_tickets_pickup_slot"),
+        nullable=True,
+        index=True,
+    )
     ready_at: Mapped[Any | None] = mapped_column(Timestamp, nullable=True)
     picked_up_at: Mapped[Any | None] = mapped_column(Timestamp, nullable=True)
     no_show_at: Mapped[Any | None] = mapped_column(Timestamp, nullable=True)
@@ -247,6 +255,7 @@ class Ticket(Base):
     items: Mapped[list[TicketItem]] = relationship(
         back_populates="ticket", cascade="all, delete-orphan"
     )
+    pickup_slot: Mapped[PickupSlot | None] = relationship()
 
 
 class TicketItem(Base):

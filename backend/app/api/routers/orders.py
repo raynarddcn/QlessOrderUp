@@ -109,6 +109,12 @@ def create_order(
         slot = slot_service.find_slot(db, stall.id, slot_id)
         slot_service.check_slot_free(db, slot)
 
+    # The cash rules are checked **before** the order is created, so a
+    # refused cash order never leaves a half-made order behind.
+    if payload.payment_method == "cash":
+        total = cart_service.cart_view(db, cart)["total_twd"]
+        payment_service.check_cash_allowed(db, user, total)
+
     order = order_service.create_order(db, user, cart, payload.payment_method, slot_ids)
 
     if payload.payment_method == "cash":

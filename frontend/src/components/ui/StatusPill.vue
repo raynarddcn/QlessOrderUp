@@ -5,12 +5,12 @@ import AppBadge from '@/components/ui/AppBadge.vue'
 withDefaults(
   defineProps<{
     tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand'
-    label: string
+    label?: string
   }>(),
-  { tone: 'neutral' },
+  { tone: 'neutral', label: '' },
 )
 </script>
 
 <template>
-  <AppBadge :tone="tone">{{ label }}</AppBadge>
+  <AppBadge :tone="tone"><slot>{{ label }}</slot></AppBadge>
 </template>

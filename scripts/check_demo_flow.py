@@ -288,6 +288,46 @@ def main() -> int:
                 client.get("/api/orders/spending").json()["total_twd"] == order["total_twd"],
             )
 
+            # 9. The vendor works the queue
+            print("\n9. The vendor queue")
+            client.cookies.clear()
+            login(client, "chef@gapp.nthu.edu.tw", "vendor")
+
+            queue = client.get("/api/vendor/queue").json()
+            check("the order is in the queue", len(queue) >= 1, f"{len(queue)} tickets")
+            if queue:
+                ticket = queue[-1]
+                check(
+                    "the ticket has a pickup number",
+                    ticket["pickup_number"] is not None,
+                    str(ticket.get("pickup_label")),
+                )
+                check("the ticket knows its pickup time", bool(ticket["pickup_at"]))
+                check(
+                    "the ticket lists the dishes",
+                    bool(ticket["items"]) and ticket["items"][0]["name_en"] == item["name_en"],
+                )
+
+                for status in ("cooking", "ready"):
+                    response = client.patch(
+                        f"/api/vendor/tickets/{ticket['id']}/status", json={"status": status}
+                    )
+                    check(f"the ticket became {status}", response.status_code == 200, response.text[:120])
+
+                # The customer sees it.
+                client.cookies.clear()
+                login(client, "student@gapp.nthu.edu.tw")
+                receipt = client.get(f"/api/orders/{order['code']}").json()
+                check(
+                    "the customer sees it is ready",
+                    receipt["tickets"][0]["status"] == "ready",
+                    receipt["tickets"][0]["status"],
+                )
+                check(
+                    "the customer got a notification",
+                    len(client.get("/api/notifications").json()) >= 1,
+                )
+
     print()
     if failures:
         print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

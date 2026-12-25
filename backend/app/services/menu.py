@@ -411,6 +411,17 @@ def delete_choice(db: Session, stall: Stall, choice: OptionChoice) -> None:
 # --- Stall settings -------------------------------------------------------
 
 
+def resolve_ticket(db: Session, user: User, ticket_id: int):
+    """A ticket, if this account may work on it."""
+    from app.models.order import Ticket
+
+    ticket = db.get(Ticket, ticket_id)
+    if ticket is None:
+        raise NotFoundError("That order ticket does not exist.")
+    resolve_stall(db, user, ticket.stall_id)
+    return ticket
+
+
 def update_stall(db: Session, stall: Stall, payload: dict) -> Stall:
     """Change a stall's settings and opening hours."""
     for field in ("desc_en", "desc_zh", "image_url"):

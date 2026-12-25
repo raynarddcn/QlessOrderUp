@@ -7,6 +7,7 @@ import AppBadge from '@/components/ui/AppBadge.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
 import { useMoney } from '@/composables/useMoney'
 import { useI18nStore } from '@/stores/i18n'
+import { useNotificationStore } from '@/stores/notifications'
 import { useRealtimeStore } from '@/stores/realtime'
 
 interface TicketItem {
@@ -44,6 +45,7 @@ interface Order {
 const route = useRoute()
 const i18n = useI18nStore()
 const realtime = useRealtimeStore()
+const notifications = useNotificationStore()
 const { format } = useMoney()
 
 const order = ref<Order | null>(null)
@@ -73,6 +75,9 @@ async function load(): Promise<void> {
 
 onMounted(async () => {
   await load()
+  // The customer has an order now, so it is a good moment to ask for the
+  // notification permission.
+  void notifications.askPermission()
   // The ticket statuses follow along live.
   stop = realtime.on((payload) => {
     if (payload.event === 'ticket.status' || payload.event === 'order.paid') void load()

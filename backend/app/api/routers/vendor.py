@@ -24,7 +24,8 @@ from app.schemas.menu import (
     OptionGroupUpdate,
     StallUpdate,
 )
-from app.services import media, menu
+from app.schemas.queue import NoShowMark, TicketStatusUpdate
+from app.services import media, menu, order as order_service, queue
 
 router = APIRouter(
     prefix="/api/vendor",
@@ -255,6 +256,67 @@ def _choice_payload(choice) -> dict:
         "is_available": choice.is_available,
         "sort_order": choice.sort_order,
     }
+
+
+# --- The order queue ------------------------------------------------------
+
+
+@router.get("/queue")
+def my_queue(
+    stall_id: int | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """The orders waiting for my stall."""
+    stalls = queue.my_stall_ids(db, user)
+    if not stalls:
+        return []
+    if stall_id is not None:
+        menu.resolve_stall(db, user, stall_id)
+        stalls = [stall_id]
+    return queue.queue_for_stall(db, stalls[0])
+
+
+@router.patch("/tickets/{ticket_id}/status")
+def move_ticket(
+    ticket_id: int,
+    payload: TicketStatusUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Move a ticket along: cooking, ready, picked up."""
+    ticket = menu.resolve_ticket(db, user, ticket_id)
+    updated = order_service.move_ticket(db, ticket, payload.status)
+
+    if payload.status == "ready":
+        from app.services import notification as notification_service
+
+        notification_service.notify(
+            db,
+            updated.order.user_id,
+            type="order.ready",
+            title_en="Your order is ready",
+            title_zh="您的餐點好了",
+            body_en=f"Order {updated.order.code} is ready for pickup.",
+            body_zh=f"訂單 {updated.order.code} 可以取餐了。",
+            order_id=updated.order_id,
+            ticket_id=updated.id,
+        )
+
+    return {"id": updated.id, "status": updated.status}
+
+
+@router.post("/tickets/{ticket_id}/no-show")
+def mark_no_show(
+    ticket_id: int,
+    payload: NoShowMark,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Mark a cash order as a no-show."""
+    ticket = menu.resolve_ticket(db, user, ticket_id)
+    updated = order_service.mark_no_show(db, ticket, user, payload.reason)
+    return {"id": updated.id, "status": updated.status}
 
 
 @router.patch("/stalls/{stall_id}")

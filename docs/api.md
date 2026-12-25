@@ -346,6 +346,64 @@ LINE Pay tells us that a payment was made. The signature over the raw body
 is checked, and the order is settled. This covers the case where the
 customer closed the browser before approving.
 
+## The vendor queue
+
+The orders waiting for a stall. Needs a vendor or admin session; a vendor
+only ever sees their own stall.
+
+### `GET /api/vendor/queue?stall_id=1`
+```json
+[{ "id": 3, "order_id": 2, "order_code": "OU-7K3M9Q4", "status": "cash_due",
+   "payment_method": "cash", "payment_status": "cash_due", "total_twd": 150,
+   "pickup_number": 1, "pickup_label": "FR-1",
+   "pickup_at": "2026-12-25T11:00:00",
+   "no_show_earliest_at": "2026-12-25T11:40:00",
+   "can_mark_no_show": false,
+   "customer": { "name": "Student", "is_new": true, "no_show_count": 0 },
+   "items": [{ "name_en": "Chicken Rice", "name_zh": "雞肉飯", "quantity": 2,
+               "options": [], "note": "" }] }]
+```
+
+`can_mark_no_show` is false until 30 minutes after the pickup time.
+
+### `PATCH /api/vendor/tickets/{id}/status`
+`{"status": "cooking"}` — the status may only be `cooking`, `ready` or
+`picked_up`, and only forwards:
+
+```
+paid | cash_due -> cooking -> ready -> picked_up
+```
+
+409 for a move that is not allowed. There are **no refunds**, so nothing
+ever goes backwards and a `picked_up` ticket is finished.
+
+### `POST /api/vendor/tickets/{id}/no-show`
+`{"reason": "..."}` — only a **cash** order, and only 30 minutes after the
+pickup time. The first one warns the customer; the second one stops them
+paying with cash.
+
+## The cash rules
+
+Checked on the server when the order is created:
+
+- a customer with a cash ban may not pay with cash — LINE Pay still works
+  and the account is never closed (403),
+- only **one** unpaid cash order at a time (409),
+- a cash order may not be more than the spending cap, `CASH_SPENDING_CAP_TWD`
+  (409).
+
+## The notifications
+
+### `GET /api/notifications`
+The notifications of the signed-in customer, newest first.
+
+### `POST /api/admin/no-shows/{id}/revert`
+Undo a mistaken no-show mark. The count goes down with it.
+
+### `POST /api/admin/users/{id}/lift-cash-ban`
+Put cash back for a customer who was banned. Both actions go to the audit
+log.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.

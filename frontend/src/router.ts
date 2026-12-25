@@ -50,6 +50,12 @@ export const router = createRouter({
       meta: { requiresRole: 'vendor' },
     },
     {
+      path: '/vendor/queue',
+      name: 'vendor-queue',
+      component: () => import('@/views/VendorQueueView.vue'),
+      meta: { requiresRole: 'vendor' },
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),

@@ -260,14 +260,32 @@ depend on the schema being frozen.
 | M2 | Catalogue browsing, vendor menu management, option groups, sold-out toggles | **done** |
 | M2.5 | Empty catalogue, vendor picture uploads, gradient placeholders, the interface refresh | **done** |
 | M3 | Cart, the ten-minute hold, LINE Pay sandbox, receipts, order history | **done**, except the real sandbox payment |
-| M4 | Vendor queue, cash mode, no-show rules, admin overrides | next |
-| M5 | Multi-stall cart and per-stall tickets | |
-| M6 | Live wait times (the slots are already there) | |
+| M4 | Vendor queue, cash mode, no-show rules, admin overrides | **done** |
+| M5 | Multi-stall cart and per-stall tickets | **done** as part of M3 |
+| M6 | Live wait times (the slots are already there) | next |
 | M7 | Group orders (團購) | |
 
 **M3 has to pull in the minimum of the slot work** (generating the slots,
 the capacity check and reserving one in the hold), because the hold has to
 check that the selected slot has room. The wait-time display stays in M6.
+
+### Where M4 left things
+
+- **The ticket state machine** lives in `app/services/order.py`
+  (`TICKET_FLOW`): `paid | cash_due → cooking → ready → picked_up`, and
+  `no_show` for a cash order only. There are **no refunds**, so nothing
+  moves backwards and a `picked_up` ticket is finished.
+- **The cash rules** are in `app/services/payment.py`
+  (`check_cash_allowed`): one unpaid cash order at a time, the spending
+  cap, and the cash ban. They are checked **before** the order is created,
+  so a refused cash order leaves nothing behind.
+- **The no-show rule**: the vendor may mark a cash order 30 minutes after
+  the pickup time. The first one warns, the second one stops the customer
+  paying with cash — LINE Pay and the account keep working. The
+  administrator can revert the mark and lift the ban; both go to the audit
+  log.
+- A ticket knows its pickup time (`tickets.pickup_slot_id`), which is what
+  the timing rule is measured from and what the queue shows.
 
 ### Where M3 left things
 

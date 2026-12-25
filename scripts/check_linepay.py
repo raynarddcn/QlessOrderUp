@@ -79,10 +79,21 @@ def main() -> int:
         message = str(error)
         print(f"  [FAIL] {message}")
         if "Merchant not found" in message:
-            print("         The channel id is not known to the sandbox.")
-            print("         Check that the id and the secret belong to the same channel.")
+            print()
+            print("         The sandbox does not know this channel. In order:")
+            print("           1. LINE Pay must be ENABLED for the channel")
+            print("              (Developers Console -> your channel -> LINE Pay).")
+            print("           2. The credentials must come from the LINE Pay")
+            print("              section -- Developer tools -> Manage Link Key ->")
+            print("              View, and confirm the emailed code. The")
+            print("              Messaging API tab has a different secret.")
+            print("           3. The sandbox only knows merchants that have")
+            print("              joined LINE Pay; a channel without LINE Pay")
+            print("              enabled is not a merchant to it.")
         elif "signature" in message.lower():
             print("         The signature was refused: the channel secret is wrong.")
+        elif "not available" in message.lower():
+            print("         LINE Pay is not enabled for this channel yet.")
         return 1
 
     print("  [ok]   the sandbox accepted the request")

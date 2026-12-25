@@ -256,6 +256,100 @@ def update_stall(
     }
 
 
+@router.get("/no-shows")
+def list_no_shows(db: Session = Depends(get_db), limit: int = 50) -> list[dict]:
+    """The no-shows that have been recorded."""
+    from app.models.order import NoShowEvent
+    from app.models.user import User
+
+    events = db.scalars(
+        select(NoShowEvent).order_by(NoShowEvent.created_at.desc()).limit(limit)
+    ).all()
+
+    result = []
+    for event in events:
+        customer = db.get(User, event.user_id)
+        reporter = db.get(User, event.reported_by)
+        result.append(
+            {
+                "id": event.id,
+                "ticket_id": event.ticket_id,
+                "user_id": event.user_id,
+                "user_email": customer.email if customer else "",
+                "user_name": customer.name if customer else "",
+                "reported_by": reporter.email if reporter else "",
+                "reason": event.reason,
+                "is_active": event.is_active,
+                "created_at": event.created_at.isoformat() if event.created_at else None,
+                "reverted_by": event.reverted_by,
+                "reverted_at": event.reverted_at.isoformat() if event.reverted_at else None,
+            }
+        )
+    return result
+
+
+@router.post("/no-shows/{event_id}/revert")
+def revert_no_show(
+    event_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Undo a mistaken no-show mark."""
+    from app.models.order import NoShowEvent
+
+    event = db.get(NoShowEvent, event_id)
+    if event is None:
+        raise NotFoundError("That no-show does not exist.")
+    if not event.is_active:
+        return {"id": event.id, "is_active": False, "user_id": event.user_id}
+
+    event.is_active = False
+    event.reverted_by = admin.id
+    event.reverted_at = utcnow()
+
+    customer = db.get(User, event.user_id)
+    if customer is not None:
+        # The count goes down with the mark.
+        customer.no_show_count = max(customer.no_show_count - 1, 0)
+
+    db.commit()
+
+    audit.record(
+        db,
+        admin.id,
+        "no_show.reverted",
+        target_type="no_show",
+        target_id=event.id,
+        detail={"user_id": event.user_id},
+    )
+    return {"id": event.id, "is_active": False, "user_id": event.user_id}
+
+
+@router.post("/users/{user_id}/lift-cash-ban")
+def lift_cash_ban(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Put cash back for a customer who was banned."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFoundError("That account does not exist.")
+
+    user.cash_banned = False
+    db.commit()
+
+    audit.record(
+        db,
+        admin.id,
+        "cash_ban.lifted",
+        target_type="user",
+        target_id=user.id,
+        detail={"email": user.email},
+    )
+    return {"id": user.id, "cash_banned": False}
+
+
 @router.get("/audit-log")
 def audit_log(db: Session = Depends(get_db), limit: int = 50) -> list[dict]:
     """The most recent administrative actions."""

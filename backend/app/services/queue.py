@@ -1,0 +1,119 @@
+"""The vendor's order queue.
+
+What a stall owner sees: the orders waiting for their stall, oldest first,
+with the pickup number, the dish lines and the time the order was picked
+for.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db.types import utcnow
+from app.models.catalog import Stall
+from app.models.order import Order, PickupSlot, Ticket
+from app.services import order_code
+
+#: The statuses that are still in the kitchen.
+OPEN_STATUSES = ("paid", "cash_due", "cooking", "ready")
+
+#: How long after the pickup time a cash order may be marked as a no-show.
+NO_SHOW_GRACE_MINUTES = 30
+
+
+def queue_for_stall(db: Session, stall_id: int) -> list[dict]:
+    """The tickets of one stall, oldest first."""
+    tickets = db.scalars(
+        select(Ticket)
+        .options(
+            selectinload(Ticket.items),
+            selectinload(Ticket.order),
+            selectinload(Ticket.pickup_slot),
+        )
+        .where(Ticket.stall_id == stall_id)
+        .order_by(Ticket.id)
+    ).all()
+
+    result = []
+    for ticket in tickets:
+        order = ticket.order
+        slot = ticket.pickup_slot
+        stall = db.get(Stall, stall_id)
+
+        early_mark = None
+        if slot is not None and stall is not None:
+            early_mark = slot.slot_start + timedelta(
+                minutes=stall.slot_interval_minutes + NO_SHOW_GRACE_MINUTES
+            )
+
+        result.append(
+            {
+                "id": ticket.id,
+                "order_id": order.id,
+                "order_code": order.code,
+                "status": ticket.status,
+                "payment_method": order.payment_method,
+                "payment_status": order.payment_status,
+                "total_twd": ticket.total_twd,
+                "pickup_number": ticket.pickup_number,
+                "pickup_label": (
+                    order_code.format_pickup_number(
+                        order_code.stall_short_code(stall.name_en if stall else "--"),
+                        ticket.pickup_number,
+                    )
+                    if ticket.pickup_number
+                    else None
+                ),
+                "pickup_at": slot.slot_start.isoformat() if slot else None,
+                "no_show_earliest_at": early_mark.isoformat() if early_mark else None,
+                "can_mark_no_show": bool(
+                    ticket.status == "cash_due"
+                    and early_mark is not None
+                    and utcnow() >= early_mark
+                ),
+                "created_at": order.created_at.isoformat() if order.created_at else None,
+                "customer": _customer(db, order),
+                "items": [
+                    {
+                        "name_en": item.name_en,
+                        "name_zh": item.name_zh,
+                        "quantity": item.qty,
+                        "options": json.loads(item.options_json or "[]"),
+                        "note": item.note,
+                    }
+                    for item in ticket.items
+                ],
+            }
+        )
+    return result
+
+
+def _customer(db: Session, order: Order) -> dict:
+    """Who the order is for. The vendor sees the name, not the address."""
+    from app.models.user import User
+
+    user = db.get(User, order.user_id)
+    if user is None:
+        return {"name": "Customer"}
+    return {
+        "name": user.name or user.email.split("@")[0],
+        "is_new": user.no_show_count == 0,
+        "no_show_count": user.no_show_count,
+    }
+
+
+def my_stall_ids(db: Session, user) -> list[int]:
+    """The stalls this vendor works at."""
+    from app.services.menu import manageable_stall_ids
+
+    return manageable_stall_ids(db, user)
+
+
+def pickup_time(ticket: Ticket) -> str | None:
+    """When the order was picked for."""
+    slot = ticket.pickup_slot
+    return slot.slot_start.isoformat() if slot else None
