@@ -64,16 +64,27 @@ def _landing_url(role: str) -> str:
 
 
 def _failure_redirect(error: Exception, kind: str = "consumer") -> RedirectResponse:
-    """Send the browser back to the sign-in page with the reason attached."""
+    """Send the browser back to the sign-in page with the reason attached.
+
+    The reason is a **code** the interface can translate, plus Google's own
+    wording when there is one -- a bare English sentence in the URL would
+    show up in English on a Chinese screen.
+    """
     settings = get_settings()
-    if isinstance(error, OAuthError):
-        detail = error.description or error.error or "unknown_error"
+    if isinstance(error, PermissionError_):
+        code, detail = "not_allowed", ""
     else:
-        detail = getattr(error, "message", None) or str(error)
+        code = "oauth_error"
+        if isinstance(error, OAuthError):
+            detail = error.description or error.error or ""
+        else:
+            detail = getattr(error, "message", None) or ""
+
     page = "/vendor/signin" if kind == "vendor" else "/signin"
-    return RedirectResponse(
-        url=f"{settings.frontend_url}{page}?error={quote(detail)}", status_code=302
-    )
+    url = f"{settings.frontend_url}{page}?error={code}"
+    if detail:
+        url += f"&detail={quote(detail)}"
+    return RedirectResponse(url=url, status_code=302)
 
 
 @router.get("/me")

@@ -347,6 +347,26 @@ def test_the_consumer_door_still_accepts_a_consumer(
     assert client.get("/api/auth/me").json()["role"] == ROLE_CONSUMER
 
 
+def test_an_unknown_address_is_told_it_is_not_allowed(
+    client: TestClient, db: Session, monkeypatch
+) -> None:
+    """The refusal has to say why, in words the interface can translate."""
+    _fake_google(
+        monkeypatch,
+        {
+            "sub": "999",
+            "email": "stranger@gmail.com",
+            "email_verified": True,
+            "name": "Stranger",
+        },
+    )
+
+    response = client.get("/api/auth/google/vendor/callback", follow_redirects=False)
+    assert response.status_code == 302
+    assert "error=not_allowed" in response.headers["location"]
+    assert "orderup_session" not in response.cookies
+
+
 def test_the_vendor_door_sends_a_failure_back_to_its_own_page(
     client: TestClient, db: Session, monkeypatch
 ) -> None:

@@ -18,10 +18,16 @@ const session = useSessionStore()
 const route = useRoute()
 
 const errorMessage = computed(() => {
-  const value = route.query.error
-  if (typeof value !== 'string' || !value) return ''
-  if (value === 'not_a_vendor') return i18n.t('auth.notAVendor')
-  return i18n.t('auth.failed')
+  const code = route.query.error
+  if (typeof code !== 'string' || !code) return ''
+  if (code === 'not_a_vendor') return i18n.t('auth.notAVendor')
+  if (code === 'not_allowed') return i18n.t('auth.rejected')
+
+  // Anything else is Google's own wording -- show it rather than a vague
+  // "it did not work".
+  const detail = route.query.detail
+  const reason = typeof detail === 'string' && detail ? `: ${detail}` : ''
+  return `${i18n.t('auth.failed')}${reason}`
 })
 
 function signIn(): void {

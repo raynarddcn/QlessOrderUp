@@ -17,8 +17,14 @@ const role = ref<Role>('consumer')
 const error = ref<string | null>(null)
 
 const oauthError = computed(() => {
-  const value = route.query.error
-  return typeof value === 'string' && value ? value : null
+  const code = route.query.error
+  if (typeof code !== 'string' || !code) return null
+  if (code === 'not_a_vendor') return i18n.t('auth.notAVendor')
+  if (code === 'not_allowed') return i18n.t('auth.rejected')
+
+  const detail = route.query.detail
+  const reason = typeof detail === 'string' && detail ? `: ${detail}` : ''
+  return `${i18n.t('auth.failed')}${reason}`
 })
 
 const landing: Record<Role, string> = {
@@ -51,7 +57,7 @@ async function devSignIn(): Promise<void> {
         v-if="oauthError"
         class="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700"
       >
-        {{ i18n.t('auth.failed') }}: {{ oauthError }}
+        {{ oauthError }}
       </p>
 
       <AppButton

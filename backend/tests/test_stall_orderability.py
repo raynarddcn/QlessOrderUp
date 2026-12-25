@@ -76,16 +76,16 @@ def test_a_paused_stall_takes_no_orders(db: Session) -> None:
 
 
 def test_a_closed_stall_with_a_slot_left_today_takes_preorders(db: Session) -> None:
+    """A closed stall still takes orders when it has a pickup time left today."""
     stall = _stall(db, open_all_day=False)
 
-    # A slot later today, with room in it.
-    later = local_now().replace(hour=23, minute=0, second=0, microsecond=0)
-    if later <= local_now():
-        later = later + timedelta(days=1)
+    # A fixed "now" so the test does not depend on the hour of the day.
+    now = local_now().replace(hour=12, minute=0, second=0, microsecond=0)
+    later = now + timedelta(hours=1)
     db.add(PickupSlot(stall_id=stall.id, slot_start=later, capacity=5))
     db.commit()
 
-    result = slot_service.orderability(db, stall, False, _hours(db, stall))
+    result = slot_service.orderability(db, stall, False, _hours(db, stall), now=now)
     assert result["can_order"] is True
     assert result["reason"] == "preorder"
     assert result["preorder_for"] is not None

@@ -85,11 +85,11 @@ def ensure_slots(db: Session, stall: Stall, days: int | None = None) -> list[Pic
     return created
 
 
-def available_slots(db: Session, stall: Stall) -> list[dict]:
+def available_slots(db: Session, stall: Stall, now: datetime | None = None) -> list[dict]:
     """The slots the customer can pick, with the room left in each."""
     ensure_slots(db, stall)
 
-    now = local_now().replace(second=0, microsecond=0)
+    now = (now or local_now()).replace(second=0, microsecond=0)
     slots = db.scalars(
         select(PickupSlot)
         .where(PickupSlot.stall_id == stall.id, PickupSlot.slot_start >= now)
@@ -209,6 +209,7 @@ def orderability(
     stall: Stall,
     is_open: bool,
     hours: list[StallHour],
+    now: datetime | None = None,
 ) -> dict:
     """Whether this stall can still take an order, and why not if it cannot.
 
@@ -216,7 +217,7 @@ def orderability(
     today -- that is the "preorder" case. When there is no time left, the
     customer is told when it opens again.
     """
-    now = local_now()
+    now = now or local_now()
     today = now.date()
 
     if stall.pause_orders:
@@ -236,7 +237,7 @@ def orderability(
         }
 
     # Closed: is there a pickup slot left today?
-    for slot in available_slots(db, stall):
+    for slot in available_slots(db, stall, now=now):
         if slot["free_slots"] <= 0:
             continue
         start = datetime.fromisoformat(slot["slot_start"])
