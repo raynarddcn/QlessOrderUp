@@ -6,7 +6,7 @@ lifts cash bans and undoes mistaken no-shows.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +22,8 @@ from app.schemas.admin import (
     CanteenUpdate,
     StallCreate,
     StallUpdate,
+    VendorAccountCreate,
+    VendorAccountUpdate,
 )
 from app.services import audit, canteens
 
@@ -155,30 +157,6 @@ def list_canteens(db: Session = Depends(get_db)) -> list[dict]:
     return canteens.list_canteens(db)
 
 
-@router.post("/canteens", status_code=201)
-def create_canteen(
-    payload: CanteenCreate,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-) -> dict:
-    """Add a canteen."""
-    canteen = canteens.create_canteen(db, payload.model_dump())
-    audit.record(
-        db,
-        admin.id,
-        "canteen.created",
-        target_type="canteen",
-        target_id=canteen.id,
-        detail={"name_en": canteen.name_en},
-    )
-    return {
-        "id": canteen.id,
-        "name_en": canteen.name_en,
-        "name_zh": canteen.name_zh,
-        "is_active": canteen.is_active,
-    }
-
-
 @router.patch("/canteens/{canteen_id}")
 def update_canteen(
     canteen_id: int,
@@ -236,7 +214,7 @@ def update_stall(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ) -> dict:
-    """Change a stall."""
+    """Change a stall -- including hiding it from the customers."""
     stall = canteens.update_stall(db, stall_id, payload.model_dump(exclude_unset=True))
     audit.record(
         db,
@@ -244,7 +222,7 @@ def update_stall(
         "stall.updated",
         target_type="stall",
         target_id=stall.id,
-        detail={"name_en": stall.name_en},
+        detail={"name_en": stall.name_en, "hidden": stall.hidden},
     )
     return {
         "id": stall.id,
@@ -252,8 +230,117 @@ def update_stall(
         "name_en": stall.name_en,
         "name_zh": stall.name_zh,
         "is_active": stall.is_active,
+        "hidden": stall.hidden,
         "pause_orders": stall.pause_orders,
     }
+
+
+@router.get("/stalls/{stall_id}/menu")
+def stall_menu(
+    stall_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    """The menu of a stall -- the administrator may look at a hidden one."""
+    from app.services import catalog
+
+    return catalog.get_menu(db, stall_id, include_hidden=True)
+
+
+@router.delete("/stalls/{stall_id}", status_code=204)
+def delete_stall(
+    stall_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> Response:
+    """Remove a stall for good.
+
+    A stall that has already served orders cannot be removed -- hide it
+    instead.
+    """
+    canteens.delete_stall(db, stall_id)
+    audit.record(
+        db,
+        admin.id,
+        "stall.deleted",
+        target_type="stall",
+        target_id=stall_id,
+    )
+    return Response(status_code=204)
+
+
+# --- The vendor accounts --------------------------------------------------
+
+
+@router.get("/vendor-accounts")
+def list_vendor_accounts(db: Session = Depends(get_db)) -> list[dict]:
+    """Every address that may sign in as a vendor."""
+    return canteens.list_vendor_accounts(db)
+
+
+@router.post("/vendor-accounts", status_code=201)
+def create_vendor_account(
+    payload: VendorAccountCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Let an address sign in as a vendor, for one stall."""
+    application = canteens.create_vendor_account(db, payload.email, payload.stall_id)
+    audit.record(
+        db,
+        admin.id,
+        "vendor_account.created",
+        target_type="vendor_account",
+        target_id=application.id,
+        detail={"email": application.email, "stall_id": application.stall_id},
+    )
+    return {
+        "id": application.id,
+        "email": application.email,
+        "stall_id": application.stall_id,
+    }
+
+
+@router.patch("/vendor-accounts/{application_id}")
+def update_vendor_account(
+    application_id: int,
+    payload: VendorAccountUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """Move a vendor to another stall."""
+    application = canteens.update_vendor_account(db, application_id, payload.stall_id)
+    audit.record(
+        db,
+        admin.id,
+        "vendor_account.updated",
+        target_type="vendor_account",
+        target_id=application.id,
+        detail={"email": application.email, "stall_id": application.stall_id},
+    )
+    return {
+        "id": application.id,
+        "email": application.email,
+        "stall_id": application.stall_id,
+    }
+
+
+@router.delete("/vendor-accounts/{application_id}", status_code=204)
+def delete_vendor_account(
+    application_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> Response:
+    """Take an address off the vendor list."""
+    canteens.delete_vendor_account(db, application_id)
+    audit.record(
+        db,
+        admin.id,
+        "vendor_account.deleted",
+        target_type="vendor_account",
+        target_id=application_id,
+    )
+    return Response(status_code=204)
 
 
 @router.get("/no-shows")

@@ -23,19 +23,27 @@ from app.models.catalog import (
     StallHour,
 )
 
+#: The three canteens NTHU has. They are fixed -- the administrator works
+#: with the stalls inside them, not with the canteens themselves.
 #: (name_en, name_zh, description_en, description_zh)
 MOCK_CANTEENS = [
     (
-        "Hua-Ling",
-        "華齡餐廳",
-        "The main canteen in the student activity centre.",
-        "學生活動中心裡的主力餐廳。",
+        "Xiao Chi Bu",
+        "小吃部",
+        "The snack counter -- fast food and drinks.",
+        "小吃部 -- 快餐與飲料。",
     ),
     (
-        "Ching-Shin",
-        "清心園",
-        "A quiet courtyard canteen with plenty of seating.",
-        "座位充足的安靜園區餐廳。",
+        "Shui Mu",
+        "水木",
+        "The canteen by the water and the trees.",
+        "水木 -- 依水而建的餐廳。",
+    ),
+    (
+        "Feng Yun",
+        "風雲樓",
+        "The canteen by the sports field.",
+        "風雲樓 -- 田徑場旁的餐廳。",
     ),
 ]
 
@@ -44,7 +52,27 @@ MOCK_CANTEENS = [
 #: A dish is (name_en, name_zh, price, stock, dietary_flags, allergens).
 #: ``stock`` of None means "unlimited"; a number shows up as "3 left".
 MOCK_STALLS: dict[str, list[tuple[str, str, list[tuple]]]] = {
-    "華齡餐廳": [
+    "小吃部": [
+        (
+            "Snacks",
+            "小食",
+            [
+                ("Fried Chicken Cutlet", "炸雞排", 60, None, [], ["gluten", "soy"]),
+                ("Vegetable Cutlet", "炸蔬菜", 55, None, ["veg"], ["gluten"]),
+                ("Cheese Corn Dog", "起司熱狗", 45, None, [], ["gluten", "dairy"]),
+            ],
+        ),
+        (
+            "Drinks",
+            "飲料",
+            [
+                ("Bubble Tea (Large)", "珍珠奶茶 (大杯)", 60, None, ["veg"], []),
+                ("Iced Black Tea", "冰紅茶", 40, None, ["veg"], []),
+                ("Soy Milk", "豆漿", 35, None, ["veg"], ["soy"]),
+            ],
+        ),
+    ],
+    "水木": [
         (
             "Fresh Rice Bowls",
             "現炒飯",
@@ -65,7 +93,15 @@ MOCK_STALLS: dict[str, list[tuple[str, str, list[tuple]]]] = {
             ],
         ),
     ],
-    "清心園": [
+    "風雲樓": [
+        (
+            "Hot Pot",
+            "鍋物",
+            [
+                ("Shabu Shabu", "涮涮鍋", 180, None, [], ["soy"]),
+                ("Steak Bowl", "牛排飯", 165, None, [], ["soy"]),
+            ],
+        ),
         (
             "Sandwiches",
             "三明治",
@@ -73,15 +109,6 @@ MOCK_STALLS: dict[str, list[tuple[str, str, list[tuple]]]] = {
                 ("Chicken Sandwich", "雞肉三明治", 70, None, [], ["gluten", "soy", "egg"]),
                 ("Ham and Cheese Sandwich", "火腿起司三明治", 85, 3, [], ["gluten", "dairy", "soy"]),
                 ("Tofu Sandwich", "素食三明治", 65, None, ["veg"], ["gluten", "soy"]),
-            ],
-        ),
-        (
-            "Drinks",
-            "飲料",
-            [
-                ("Bubble Tea (Large)", "珍珠奶茶 (大杯)", 60, None, ["veg"], []),
-                ("Iced Black Tea", "冰紅茶", 40, None, ["veg"], []),
-                ("Soy Milk", "豆漿", 35, None, ["veg"], ["soy"]),
             ],
         ),
     ],

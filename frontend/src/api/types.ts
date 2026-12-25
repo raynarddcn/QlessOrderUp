@@ -138,6 +138,8 @@ export interface VendorStall {
   name_zh: string
   image_url: string | null
   is_active: boolean
+  /** Hidden from the customers by an administrator; the vendor still sees it. */
+  hidden: boolean
   pause_orders: boolean
   slot_interval_minutes: number
   slot_capacity: number

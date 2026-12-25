@@ -105,8 +105,14 @@ def stall_tags(db: Session, stall_ids: list[int]) -> dict[int, dict[str, list[st
     }
 
 
-def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
-    """Every canteen with a summary of its stalls."""
+def list_canteens(
+    db: Session, include_inactive: bool = False, include_hidden: bool = False
+) -> list[dict]:
+    """Every canteen with a summary of its stalls.
+
+    The stalls an administrator has hidden stay out of the customers' way
+    unless ``include_hidden`` says otherwise.
+    """
     statement = select(Canteen).order_by(Canteen.sort_order, Canteen.id)
     if not include_inactive:
         statement = statement.where(Canteen.is_active.is_(True))
@@ -118,7 +124,11 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
 
     result: list[dict] = []
     for canteen in canteens:
-        stalls = [s for s in canteen.stalls if include_inactive or s.is_active]
+        stalls = [
+            s
+            for s in canteen.stalls
+            if (include_inactive or s.is_active) and (include_hidden or not s.hidden)
+        ]
         result.append(
             {
                 "id": canteen.id,
@@ -153,10 +163,15 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
     return result
 
 
-def get_stall(db: Session, stall_id: int) -> dict | None:
-    """One stall, with its opening hours."""
+def get_stall(db: Session, stall_id: int, include_hidden: bool = False) -> dict | None:
+    """One stall, with its opening hours.
+
+    A stall an administrator has hidden is not there for the customers.
+    """
     stall = db.get(Stall, stall_id)
     if stall is None:
+        return None
+    if stall.hidden and not include_hidden:
         return None
 
     hours = _stall_hours(db, [stall.id]).get(stall.id, [])

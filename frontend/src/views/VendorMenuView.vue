@@ -126,6 +126,14 @@ async function uploadStallPhoto(event: Event): Promise<void> {
 
 <template>
   <section class="space-y-5">
+    <!-- The administrator may have hidden this stall from the customers. -->
+    <p
+      v-if="catalog.selectedStall?.hidden"
+      class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+    >
+      {{ i18n.t('vendor.hiddenByAdmin') }}
+    </p>
+
     <PageHeader
       :title="i18n.t('vendor.menu')"
       :description="i18n.isZh ? '管理餐點、售罄狀態與照片。' : 'Manage dishes, availability and photos.'"

@@ -36,6 +36,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       >
         <h2 class="text-base font-semibold text-ink-900">{{ title }}</h2>
         <p v-if="description" class="mt-1.5 text-sm text-ink-600">{{ description }}</p>
+        <div v-if="$slots.default" class="mt-4">
+          <slot />
+        </div>
         <div class="mt-5 flex justify-end gap-2">
           <slot name="actions" :close="() => emit('close')" />
         </div>

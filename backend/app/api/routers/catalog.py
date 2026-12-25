@@ -67,7 +67,8 @@ def stall_menu(
     search: str | None = Query(default=None),
 ) -> list[dict]:
     """The menu of one stall, grouped by category."""
-    if db.get(Stall, stall_id) is None:
+    stall = db.get(Stall, stall_id)
+    if stall is None or stall.hidden:
         raise NotFoundError("That stall does not exist.")
 
     return catalog.get_menu(

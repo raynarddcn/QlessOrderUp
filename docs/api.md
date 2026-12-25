@@ -418,6 +418,35 @@ Undo a mistaken no-show mark. The count goes down with it.
 Put cash back for a customer who was banned. Both actions go to the audit
 log.
 
+### The vendor accounts
+
+An address may sign in as a vendor, and it belongs to **one stall** — so
+two vendors can work in different stalls.
+
+| Endpoint | Body | Notes |
+| --- | --- | --- |
+| `GET /api/admin/vendor-accounts` | — | every vendor account, with its stall |
+| `POST /api/admin/vendor-accounts` | `{"email": "...", "stall_id": 3}` | 201; 409 when the address is already a vendor |
+| `PATCH /api/admin/vendor-accounts/{id}` | `{"stall_id": 4}` | moves the vendor to another stall |
+| `DELETE /api/admin/vendor-accounts/{id}` | — | 204; the vendor loses the stall too |
+
+### The stalls
+
+The **canteens are fixed** — NTHU has three, so they cannot be added or
+removed. The administrator works with the stalls inside them.
+
+| Endpoint | Body | Notes |
+| --- | --- | --- |
+| `GET /api/admin/canteens` | — | every canteen with all of its stalls, the hidden ones included |
+| `POST /api/admin/stalls` | `{"canteen_id": 1, "name_en": "...", "name_zh": "..."}` | 201 |
+| `PATCH /api/admin/stalls/{id}` | `{"hidden": true}` | hides the stall from the customers; the vendor still sees it |
+| `DELETE /api/admin/stalls/{id}` | — | 204; **409** when the stall has already served orders — hide it instead |
+| `GET /api/admin/stalls/{id}/menu` | — | the menu, for a hidden stall too |
+
+A stall the administrator has hidden is gone from the customers' list, and
+its page and menu answer 404. The vendor keeps their stall and their menu,
+with a bar telling them the administrator has hidden it.
+
 ## Administration
 
 All of these require the `admin` role; a consumer gets 403.

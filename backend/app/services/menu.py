@@ -102,6 +102,9 @@ def vendor_stalls(db: Session, user: User) -> list[dict]:
             "name_zh": stall.name_zh,
             "image_url": stall.image_url,
             "is_active": stall.is_active,
+            # The administrator may have hidden the stall from the
+            # customers; the vendor still sees it.
+            "hidden": stall.hidden,
             "pause_orders": stall.pause_orders,
             "slot_interval_minutes": stall.slot_interval_minutes,
             "slot_capacity": stall.slot_capacity,

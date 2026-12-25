@@ -56,6 +56,9 @@ class Stall(Base):
     desc_zh: Mapped[str] = mapped_column(Text, default="", nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    # Hidden by an administrator -- for instance while the stall is being
+    # renovated. The customers do not see it; the vendor still does.
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     pause_orders: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     slot_interval_minutes: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     slot_capacity: Mapped[int] = mapped_column(Integer, default=20, nullable=False)

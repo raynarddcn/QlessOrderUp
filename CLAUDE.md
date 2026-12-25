@@ -131,7 +131,8 @@ The rules that keep it tidy:
   (`backend/app/locale/*.json`, fetched from `GET /api/i18n/{lang}`).
   `t()` is for interface text; `pick()` is for bilingual content from the
   database. The `i18n.isZh ? '…' : '…'` pattern does not appear in a
-  component.
+  component. **Everything follows the language**: a screen must not keep
+  the old wording after the language changes.
 - **Money is integer TWD** everywhere (`price_twd`, `total_twd`). LINE Pay
   requires integers; no decimals, ever.
 - **Timestamps are naive UTC** in the database, converted once.
@@ -304,6 +305,20 @@ check that the selected slot has room. The wait-time display stays in M6.
 - The timezone helper lives in `app/core/timezone.py` (Taiwan, UTC+8, no
   daylight saving). `services/catalog.py` and `services/slot.py` both use
   it, so neither has to import the other.
+
+### The catalogue and the vendor accounts
+
+- **The three canteens are fixed** — Xiao Chi Bu (小吃部), Shui Mu (水木) and
+  Feng Yun (風雲樓). The administrator cannot add or remove them; they
+  work with the stalls inside them.
+- **A stall can be hidden** by an administrator (`stalls.hidden`) — for
+  instance while it is being renovated. It disappears from the customers'
+  list and its page answers 404, but the vendor keeps it, with a bar
+  telling them it has been hidden.
+- **A vendor account belongs to one stall**, so two vendors can work in
+  different stalls. The administrator adds the address, moves it to
+  another stall, or removes it.
+- **A stall that has served orders cannot be deleted** — hide it instead.
 
 ### Where M4 left things
 
