@@ -152,6 +152,13 @@
   "checkout.heldFor": "Held for {time}",
   "checkout.pay": "Pay {total}",
 
+  "wait.now": "Ready now",
+  "wait.minutes": "~{count} min wait",
+  "wait.full": "Fully booked",
+  "wait.closed": "Closed",
+  "wait.paused": "Not taking orders",
+  "wait.nextSlot": "next pickup {time}",
+
   "queue.hint": "The orders waiting for your stall.",
   "queue.waiting": "Waiting",
   "queue.cooking": "Cooking",

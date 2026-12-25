@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 EVENT_STOCK_UPDATED = "stock.updated"
 EVENT_MENU_UPDATED = "menu.updated"
 EVENT_SLOT_UPDATED = "slot.updated"
+EVENT_SLOT_UPDATED = "slot.updated"
 EVENT_TICKET_STATUS = "ticket.status"
 EVENT_ORDER_PAID = "order.paid"
 EVENT_GROUP_UPDATED = "group.updated"

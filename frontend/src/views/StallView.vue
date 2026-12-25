@@ -6,6 +6,7 @@ import type { MenuItem } from '@/api/types'
 import DishImage from '@/components/DishImage.vue'
 import DishSheet from '@/components/DishSheet.vue'
 import MenuItemCard from '@/components/MenuItemCard.vue'
+import WaitBadge from '@/components/WaitBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
@@ -87,6 +88,25 @@ watch(
         <p v-if="catalog.stall" class="mt-0.5 text-sm text-ink-500">
           {{ i18n.pick(catalog.stall.canteen_name_en, catalog.stall.canteen_name_zh) }}
         </p>
+
+        <div v-if="catalog.stall" class="mt-2 flex items-center gap-2">
+          <WaitBadge
+            :wait-minutes="catalog.stall.wait_minutes"
+            :is-open="catalog.stall.is_open"
+            :pause-orders="catalog.stall.pause_orders"
+            :message="catalog.stall.message"
+          />
+          <span v-if="catalog.stall.next_slot_at" class="text-xs text-ink-400">
+            {{
+              i18n.t('wait.nextSlot', {
+                time: new Date(catalog.stall.next_slot_at).toLocaleTimeString(
+                  i18n.isZh ? 'zh-TW' : 'en-GB',
+                  { hour: '2-digit', minute: '2-digit' },
+                ),
+              })
+            }}
+          </span>
+        </div>
 
         <p
           v-if="catalog.stall && i18n.pick(catalog.stall.desc_en, catalog.stall.desc_zh)"

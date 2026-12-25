@@ -152,6 +152,13 @@
   "checkout.heldFor": "保留中 {time}",
   "checkout.pay": "付款 {total}",
 
+  "wait.now": "現在就能取餐",
+  "wait.minutes": "約等 {count} 分鐘",
+  "wait.full": "已額滿",
+  "wait.closed": "休息中",
+  "wait.paused": "暫停接單",
+  "wait.nextSlot": "下一個取餐時段 {time}",
+
   "queue.hint": "等待你的攤販處理的訂單。",
   "queue.waiting": "等待中",
   "queue.cooking": "製作中",

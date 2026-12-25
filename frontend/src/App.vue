@@ -49,6 +49,7 @@ onMounted(async () => {
 
   stopListening = realtime.on((payload) => {
     if (payload.event === 'menu.updated') void catalog.refresh()
+    if (payload.event === 'slot.updated') void catalog.refreshWaitTimes()
     if (payload.event === 'notification') {
       const event = payload.data as unknown as AppNotification
       notifications.show(event, i18n.lang)

@@ -105,12 +105,26 @@ Every active canteen with a summary of its stalls:
   "id": 1, "name_en": "Hua-Ling", "name_zh": "華齡餐廳",
   "desc_en": "...", "desc_zh": "...", "image_url": null,
   "stalls": [{ "id": 1, "name_en": "...", "name_zh": "...",
-               "image_url": null, "is_open": true, "pause_orders": false }]
+               "image_url": null, "is_open": true, "pause_orders": false,
+               "wait_minutes": 12, "next_slot_at": "2026-12-25T11:30:00",
+               "is_busy": false, "message": "soon" }]
 }]
 ```
 
 `is_open` is computed from the stall's opening hours (Taiwan time, UTC+8) and
 its pause switch.
+
+**The wait times** are what let a student choose between two stalls:
+
+| Field | Meaning |
+| --- | --- |
+| `wait_minutes` | how long until the stall can hand over the next order |
+| `next_slot_at` | the earliest pickup time with room left |
+| `is_busy` | true when the wait is more than ten minutes |
+| `message` | `soon`, `later`, `full` (no room left) or `closed` |
+
+A **closed** stall reports no wait — quoting "4053 minutes" on a card would
+be nonsense — but it still reports when it next opens.
 
 ### `GET /api/catalog/stalls/{stall_id}`
 One stall with its opening hours. 404 when the stall does not exist.

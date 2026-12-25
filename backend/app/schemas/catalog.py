@@ -66,6 +66,11 @@ class StallSummaryOut(BaseModel):
     image_url: str | None
     is_open: bool
     pause_orders: bool
+    # How long the customer waits for this stall.
+    wait_minutes: int | None
+    next_slot_at: str | None
+    is_busy: bool
+    message: str
 
 
 class CanteenOut(BaseModel):
@@ -104,6 +109,10 @@ class StallOut(BaseModel):
     is_active: bool
     pause_orders: bool
     is_open: bool
+    wait_minutes: int | None
+    next_slot_at: str | None
+    is_busy: bool
+    message: str
     hours: list[OpeningHourOut]
 
 

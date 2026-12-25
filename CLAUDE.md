@@ -262,12 +262,24 @@ depend on the schema being frozen.
 | M3 | Cart, the ten-minute hold, LINE Pay sandbox, receipts, order history | **done**, except the real sandbox payment |
 | M4 | Vendor queue, cash mode, no-show rules, admin overrides | **done** |
 | M5 | Multi-stall cart and per-stall tickets | **done** as part of M3 |
-| M6 | Live wait times (the slots are already there) | next |
-| M7 | Group orders (團購) | |
+| M6 | Live wait times | **done** |
+| M7 | Group orders (團購) | next |
 
 **M3 has to pull in the minimum of the slot work** (generating the slots,
 the capacity check and reserving one in the hold), because the hold has to
 check that the selected slot has room. The wait-time display stays in M6.
+
+### Where M6 left things
+
+- **The wait times** come from `services/slot.py::wait_summary`: the earliest
+  pickup slot with room left, and how long that is. A **closed** stall
+  reports no wait — "4053 minutes" on a card is nonsense — but it still
+  says when it next opens.
+- The customer side follows the wait times over the event stream: a change in
+  a slot publishes `slot.updated`, and the stall cards refresh themselves.
+- The timezone helper lives in `app/core/timezone.py` (Taiwan, UTC+8, no
+  daylight saving). `services/catalog.py` and `services/slot.py` both use
+  it, so neither has to import the other.
 
 ### Where M4 left things
 
@@ -306,6 +318,9 @@ check that the selected slot has room. The wait-time display stays in M6.
 
 ## 10. Where to look
 
+- `docs/manual.md` — **the operating manual**: how customers order, how
+  stall vendors work the queue, what the administrator does, and what to do
+  when something goes wrong. Read this one to answer anyone's "how do I…".
 - `docs/schema.md` — the table-by-table schema; the source of truth for the
   database.
 - `docs/api.md` — the endpoint contract, kept in step as routers are added.

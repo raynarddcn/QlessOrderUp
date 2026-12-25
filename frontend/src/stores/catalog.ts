@@ -123,6 +123,16 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
+  /** Called when the room in a pickup slot changed -- the wait times. */
+  async function refreshWaitTimes(): Promise<void> {
+    await loadCanteens()
+    if (stall.value) {
+      const id = stall.value.id
+      const details = await api.get<Stall>(`/api/catalog/stalls/${id}`)
+      stall.value = details
+    }
+  }
+
   return {
     canteens,
     menu,
@@ -148,5 +158,6 @@ export const useCatalogStore = defineStore('catalog', () => {
     loadVendorMenu,
     selectStall,
     refresh,
+    refreshWaitTimes,
   }
 })

@@ -56,6 +56,11 @@ export interface StallSummary {
   image_url: string | null
   is_open: boolean
   pause_orders: boolean
+  /** How long the customer waits for this stall. */
+  wait_minutes: number | null
+  next_slot_at: string | null
+  is_busy: boolean
+  message: string
 }
 
 export interface Canteen {
@@ -88,6 +93,10 @@ export interface Stall {
   is_active: boolean
   pause_orders: boolean
   is_open: boolean
+  wait_minutes: number | null
+  next_slot_at: string | null
+  is_busy: boolean
+  message: string
   hours: OpeningHour[]
 }
 

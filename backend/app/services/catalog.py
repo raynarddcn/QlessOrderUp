@@ -6,12 +6,13 @@ changes anything; it only reads and shapes the data for the API.
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.jsonio import loads_list
+from app.core.timezone import TAIPEI, local_now
 from app.models.catalog import (
     Canteen,
     MenuCategory,
@@ -21,9 +22,7 @@ from app.models.catalog import (
     Stall,
     StallHour,
 )
-
-#: Taiwan does not use daylight saving, so a fixed offset is exact.
-TAIPEI = timezone(timedelta(hours=8), name="Asia/Taipei")
+from app.services import slot as slot_service
 
 #: The dietary flags the app understands.
 DIETARY_FLAGS = ("veg", "halal")
@@ -103,6 +102,10 @@ def list_canteens(db: Session, include_inactive: bool = False) -> list[dict]:
                         "image_url": stall.image_url,
                         "is_open": is_open(stall, hours.get(stall.id, [])),
                         "pause_orders": stall.pause_orders,
+                        # How long the customer has to wait for this stall.
+                        **slot_service.wait_summary(
+                            db, stall, is_open(stall, hours.get(stall.id, []))
+                        ),
                     }
                     for stall in stalls
                 ],
@@ -131,6 +134,7 @@ def get_stall(db: Session, stall_id: int) -> dict | None:
         "is_active": stall.is_active,
         "pause_orders": stall.pause_orders,
         "is_open": is_open(stall, hours),
+        **slot_service.wait_summary(db, stall, is_open(stall, hours)),
         "hours": [
             {
                 "weekday": entry.weekday,

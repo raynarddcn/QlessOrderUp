@@ -3,6 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import DishImage from '@/components/DishImage.vue'
+import WaitBadge from '@/components/WaitBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import StatusPill from '@/components/ui/StatusPill.vue'
@@ -179,10 +180,19 @@ const allergenLabels: Record<string, string> = {
           </div>
 
           <div class="p-3">
-            <h3 class="truncate text-sm font-medium text-ink-900">
-              {{ i18n.pick(stall.name_en, stall.name_zh) }}
-            </h3>
-            <p v-if="stall.pause_orders" class="mt-0.5 truncate text-xs text-amber-700">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="min-w-0 truncate text-sm font-medium text-ink-900">
+                {{ i18n.pick(stall.name_en, stall.name_zh) }}
+              </h3>
+              <WaitBadge
+                class="shrink-0"
+                :wait-minutes="stall.wait_minutes"
+                :is-open="stall.is_open"
+                :pause-orders="stall.pause_orders"
+                :message="stall.message"
+              />
+            </div>
+            <p v-if="stall.pause_orders" class="mt-1 truncate text-xs text-amber-700">
               {{ i18n.t('catalog.pauseNotice') }}
             </p>
           </div>

@@ -17,8 +17,30 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ConflictError
+from app.core.events import EVENT_SLOT_UPDATED, broker
 from app.db.types import utcnow
 from app.models.order import Cart, Hold, HoldItem, HoldSlot, Order, PickupSlot
+
+
+def _announce_slots(db: Session, hold: Hold) -> None:
+    """Tell the browsers that the room in a pickup slot changed.
+
+    The wait times on the customer side follow along this way.
+    """
+    for hold_slot in hold.slots:
+        slot = db.get(PickupSlot, hold_slot.pickup_slot_id)
+        if slot is None:
+            continue
+        broker.publish(
+            f"stall:{slot.stall_id}",
+            EVENT_SLOT_UPDATED,
+            {"stall_id": slot.stall_id, "slot_id": slot.id},
+        )
+        broker.publish(
+            "public",
+            EVENT_SLOT_UPDATED,
+            {"stall_id": slot.stall_id, "slot_id": slot.id},
+        )
 
 
 def hold_minutes() -> int:
@@ -57,6 +79,7 @@ def create_hold(
 
     db.commit()
     db.refresh(hold)
+    _announce_slots(db, hold)
     return hold
 
 
@@ -71,6 +94,7 @@ def release_hold(db: Session, hold: Hold) -> None:
         return
     hold.status = "expired"
     db.commit()
+    _announce_slots(db, hold)
 
 
 def commit_hold(db: Session, hold: Hold) -> None:
@@ -78,7 +102,16 @@ def commit_hold(db: Session, hold: Hold) -> None:
     if hold.status != "active":
         return
     hold.status = "committed"
+
+    # The slot is now really taken, not just reserved: without this the
+    # capacity would look free again the moment the hold stops being active.
+    for hold_slot in hold.slots:
+        slot = db.get(PickupSlot, hold_slot.pickup_slot_id)
+        if slot is not None:
+            slot.taken_count += 1
+
     db.commit()
+    _announce_slots(db, hold)
 
 
 def expire_holds(db: Session) -> int:
@@ -91,6 +124,8 @@ def expire_holds(db: Session) -> int:
         hold.status = "expired"
     if holds:
         db.commit()
+    for hold in holds:
+        _announce_slots(db, hold)
     return len(holds)
 
 

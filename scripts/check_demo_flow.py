@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import json
+import secrets
 import sys
 import threading
 import time
@@ -36,6 +37,10 @@ from app.core.config import get_settings  # noqa: E402
 BASE = get_settings().public_base_url.rstrip("/")
 ADMIN_EMAIL = "raynarddcn@users.noreply.github.com"
 VENDOR_EMAIL = "chef@gapp.nthu.edu.tw"
+
+# A fresh customer for every run: there may only be one unpaid cash order at
+# a time, so an order left over from an earlier run would block the next one.
+CUSTOMER = f"student.demo.{secrets.token_hex(4)}@gapp.nthu.edu.tw"
 
 failures: list[str] = []
 
@@ -228,8 +233,21 @@ def main() -> int:
 
         # 8. Ordering
         print("\n8. Ordering")
+
+        # The rule is one unpaid cash order at a time, so a cash order left
+        # over from an earlier run has to be collected first. The vendor
+        # does that here -- which is what happens in real life.
         client.cookies.clear()
-        login(client, "student@gapp.nthu.edu.tw")
+        login(client, "chef@gapp.nthu.edu.tw", "vendor")
+        for ticket in client.get("/api/vendor/queue").json():
+            if ticket["status"] in ("cash_due", "paid"):
+                for status in ("cooking", "ready", "picked_up"):
+                    client.patch(
+                        f"/api/vendor/tickets/{ticket['id']}/status", json={"status": status}
+                    )
+
+        client.cookies.clear()
+        login(client, CUSTOMER)
 
         menu = client.get(f"/api/catalog/stalls/{stall['id']}/menu").json()
         item = next(
@@ -316,7 +334,7 @@ def main() -> int:
 
                 # The customer sees it.
                 client.cookies.clear()
-                login(client, "student@gapp.nthu.edu.tw")
+                login(client, CUSTOMER)
                 receipt = client.get(f"/api/orders/{order['code']}").json()
                 check(
                     "the customer sees it is ready",

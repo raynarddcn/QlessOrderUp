@@ -16,19 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.timezone import TAIPEI, local_now
 from app.db.types import utcnow
 from app.models.catalog import Stall, StallHour
 from app.models.order import Hold, HoldSlot, PickupSlot
-from app.services.catalog import TAIPEI
-
-
-def local_now() -> datetime:
-    """The current time in Taiwan, as a naive datetime.
-
-    The slots are stored naive, so everything here is naive too -- a
-    timezone-aware value would not compare equal to the stored one.
-    """
-    return datetime.now(TAIPEI).replace(tzinfo=None)
 
 
 def _slot_start(moment: datetime, interval_minutes: int) -> datetime:
@@ -140,6 +131,49 @@ def find_slot(db: Session, stall_id: int, slot_id: int) -> PickupSlot:
     if slot is None or slot.stall_id != stall_id:
         raise NotFoundError("That pickup time is not available.")
     return slot
+
+
+def wait_summary(db: Session, stall: Stall, is_open: bool = True) -> dict:
+    """How busy a stall is: when the next order can be collected.
+
+    This is what lets a student decide between two stalls -- "this one is
+    free now, that one is 25 minutes away".
+
+    A stall that is closed still reports the next time it opens, but no
+    wait: "4053 minutes" would be a useless thing to put on a card.
+    """
+    slots = available_slots(db, stall)
+    free = [slot for slot in slots if slot["free_slots"] > 0]
+
+    if not free:
+        return {
+            "wait_minutes": None,
+            "next_slot_at": None,
+            "is_busy": True,
+            "message": "full",
+        }
+
+    earliest = free[0]
+    slot_start = datetime.fromisoformat(earliest["slot_start"])
+
+    if not is_open:
+        # Closed: the customer cannot order yet, so there is no wait to
+        # quote -- but they can still see when it opens.
+        return {
+            "wait_minutes": None,
+            "next_slot_at": earliest["slot_start"],
+            "is_busy": False,
+            "message": "closed",
+        }
+
+    wait_minutes = max(int((slot_start - local_now()).total_seconds() // 60), 0)
+
+    return {
+        "wait_minutes": wait_minutes,
+        "next_slot_at": earliest["slot_start"],
+        "is_busy": wait_minutes > 10,
+        "message": "soon" if wait_minutes <= 10 else "later",
+    }
 
 
 def check_slot_free(db: Session, slot: PickupSlot) -> None:

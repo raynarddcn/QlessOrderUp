@@ -123,6 +123,9 @@ See `CLAUDE.md` for the full map, the hard constraints and the build order.
 
 ## Documentation
 
+- `docs/manual.md` — **the operating manual**: how customers order, how stall
+  vendors work the queue, what the administrator does, and what to do when
+  something goes wrong
 - `docs/schema.md` — the database schema, table by table
 - `docs/api.md` — the HTTP API contract
 - `docs/linepay-sandbox.md` — LINE Pay sandbox reference
