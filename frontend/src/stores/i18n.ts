@@ -38,7 +38,9 @@ export const useI18nStore = defineStore('i18n', () => {
   }
 
   async function load(language: Lang): Promise<void> {
-    const bundle = await api.get<Record<string, string>>(`/api/i18n/${language}`)
+    // The words change when a file is edited, so this is never served from
+    // the browser's cache.
+    const bundle = await api.fresh<Record<string, string>>(`/api/i18n/${language}`)
     strings.value = { ...FALLBACK, ...bundle }
   }
 
