@@ -664,3 +664,50 @@ def test_the_own_cart_survives_a_refused_payment(
 
     # The customer still has their cart and can try again.
     assert client.get("/api/cart").json()["total_twd"] == 75
+
+
+def test_the_vendor_sees_whose_dish_is_whose(
+    client: TestClient, db: Session, fake_linepay
+) -> None:
+    """A host-paid group ticket has everybody's dishes on it."""
+    from app.models.user import StallMember
+
+    rice, _ = _make_catalogue(db)
+    host = _user(db, "host@gapp.nthu.edu.tw", "Host")
+    _user(db, "friend@gapp.nthu.edu.tw", "Friend")
+
+    # A vendor who works at the stall.
+    vendor = User(email="chef@gapp.nthu.edu.tw", name="Chef", role="vendor")
+    db.add(vendor)
+    db.flush()
+    db.add(StallMember(stall_id=rice.stall_id, user_id=vendor.id, staff_role="owner"))
+    db.commit()
+
+    _sign_in(client, "host@gapp.nthu.edu.tw")
+    slot = _slot(db, rice.stall_id)
+    code = client.post(
+        "/api/groups", json={"pickup_slot_id": slot.id, "mode": "host_pays"}
+    ).json()["code"]
+
+    client.post(f"/api/groups/{code}/cart/items", json={"menu_item_id": rice.id, "quantity": 1})
+    _sign_in(client, "friend@gapp.nthu.edu.tw")
+    client.post(f"/api/groups/{code}/join")
+    client.post(f"/api/groups/{code}/cart/items", json={"menu_item_id": rice.id, "quantity": 2})
+
+    _sign_in(client, "host@gapp.nthu.edu.tw")
+    checkout = client.post(f"/api/groups/{code}/checkout").json()
+    client.get(f"/api/payments/linepay/confirm?orderId={checkout['code']}")
+
+    # The vendor's queue has one ticket with both members' dishes on it.
+    client.post(
+        "/api/auth/dev/login", json={"email": "chef@gapp.nthu.edu.tw", "role": "vendor"}
+    )
+    queue = client.get(f"/api/vendor/queue?stall_id={rice.stall_id}").json()
+    assert len(queue) == 1
+    ticket = queue[0]
+    assert ticket["is_group"] is True
+    # The ticket says the host's name at the top, so only the other
+    # member's line is tagged.
+    owners = {item["ordered_by"] for item in ticket["items"] if item["ordered_by"]}
+    assert owners == {"Friend"}
+    assert sum(item["quantity"] for item in ticket["items"]) == 3

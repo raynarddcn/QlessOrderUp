@@ -155,7 +155,7 @@ onMounted(async () => {
               {{ i18n.t(`order.status.${step}`) }}
             </span>
             <AppBadge v-if="ticket.status === 'cash_due'" tone="warning">
-              {{ i18n.t('order.status.cashDue') }}
+              {{ i18n.t('order.status.cash_due') }}
             </AppBadge>
           </div>
         </div>

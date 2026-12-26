@@ -134,6 +134,3 @@ Both were in the ordinary checkout and are now fixed:
   sandbox credentials; the merchant id in `.env` is not a sandbox
   merchant, so the payment step answers *1104: merchant not found*. The
   group flow is covered by tests with a mocked provider.
-- The vendor's queue does not yet show **whose** dish is whose on a
-  host-paid group ticket; the data is there (`ticket_items.added_by`),
-  the display is not.

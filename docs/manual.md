@@ -210,9 +210,8 @@ ticket per person in *everyone pays* mode, each with its own pickup
 number.
 
 In *my treat* mode the host pays for the whole group, so there is **one
-ticket** with everybody's dishes on it. The app records who ordered each
-dish, so you can still bag them by name: the dishes are listed in the
-order they were added, and the group page shows each member's subtotal.
+ticket** with everybody's dishes on it. Each dish carries the name of the
+member who ordered it, so you can still bag them by name.
 
 ## No-shows
 

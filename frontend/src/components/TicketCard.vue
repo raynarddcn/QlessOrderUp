@@ -26,6 +26,8 @@ export interface QueueTicket {
     name_zh: string
     quantity: number
     options: { id: number; name_en: string; name_zh: string; price_delta_twd: number }[]
+    /** Who ordered this line, when somebody else paid for it. */
+    ordered_by?: string | null
   }[]
 }
 
@@ -101,7 +103,7 @@ const pickupTime = computed(() => {
             {{ i18n.t(`order.status.${ticket.status}`) }}
           </StatusPill>
           <StatusPill v-if="ticket.payment_method === 'cash'" tone="warning">
-            {{ i18n.t('order.status.cashDue') }}
+            {{ i18n.t('order.status.cash_due') }}
           </StatusPill>
           <span
             v-if="ticket.customer.no_show_count > 0"
@@ -115,6 +117,17 @@ const pickupTime = computed(() => {
 
         <ul class="mt-2 space-y-1">
           <li v-for="(item, index) in ticket.items" :key="index" class="text-sm text-ink-700">
+            <!--
+              A group order where the host pays for everybody has one
+              ticket with all the dishes on it, so each line says whose it
+              is -- the vendor bags them by name.
+            -->
+            <span
+              v-if="item.ordered_by"
+              class="mr-1 rounded bg-ink-100 px-1.5 py-0.5 text-xs font-medium text-ink-600"
+            >
+              {{ item.ordered_by }}
+            </span>
             <span class="font-medium">{{ item.quantity }} ×</span>
             {{ i18n.pick(item.name_en, item.name_zh) }}
             <span v-if="item.options.length" class="text-xs text-ink-500">

@@ -96,6 +96,10 @@ def queue_for_stall(db: Session, stall_id: int) -> list[dict]:
                 ),
                 "created_at": order.created_at.isoformat() if order.created_at else None,
                 "customer": _customer(db, order),
+                # A group order where the host pays for everybody has one
+                # ticket with all the dishes on it, so the vendor needs to
+                # know whose dish is whose.
+                "is_group": order.group_id is not None,
                 "items": [
                     {
                         "name_en": item.name_en,
@@ -103,12 +107,30 @@ def queue_for_stall(db: Session, stall_id: int) -> list[dict]:
                         "quantity": item.qty,
                         "options": json.loads(item.options_json or "[]"),
                         "note": item.note,
+                        "ordered_by": _ordered_by(db, item, order),
                     }
                     for item in ticket.items
                 ],
             }
         )
     return result
+
+
+def _ordered_by(db: Session, item, order: Order) -> str | None:
+    """Who ordered this line, when it was somebody other than the customer.
+
+    Only a group order where somebody else pays has another name on a
+    line; an ordinary order always says the customer's own name, which is
+    already at the top of the ticket.
+    """
+    from app.models.user import User
+
+    if item.added_by is None or item.added_by == order.user_id:
+        return None
+    user = db.get(User, item.added_by)
+    if user is None:
+        return None
+    return user.name or user.email.split("@")[0]
 
 
 def _customer(db: Session, order: Order) -> dict:
