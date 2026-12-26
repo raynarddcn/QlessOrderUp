@@ -302,6 +302,90 @@ when the cart already holds food from another canteen.
 ### `DELETE /api/cart/items/{id}`
 ### `DELETE /api/cart`
 
+## The group orders (團購)
+
+A group is one pickup time, one deadline and a link other people can
+join. There are two ways it can be paid for:
+
+* **everyone pays** (the default) — each member checks out their own
+  dishes with LINE Pay, as an ordinary order tagged with the group. The
+  stall sees it once the money has changed hands. Anybody who has not
+  paid by the deadline is dropped.
+* **my treat** — the members put their dishes in the group and the host
+  pays for the lot, once. The app then works out who owes what; the
+  repayment is between friends, and the group only keeps the tick that
+  says it happened.
+
+A group hangs off **one pickup slot**, so it is collected at one counter
+at one time. The deadline is never later than fifteen minutes before the
+pickup.
+
+### `GET /api/groups`
+The groups I am in, newest first.
+
+### `POST /api/groups` — 201
+`{"pickup_slot_id": 12, "mode": "individual", "lead_minutes": 15}`
+
+`mode` is `individual` or `host_pays`. `lead_minutes` is how long before
+the pickup the group closes; it is never less than fifteen. 409 when the
+pickup time is too soon.
+
+### `GET /api/groups/{code}`
+The group: the stall, the collection time, the deadline and the seconds
+left, the members and whether they have paid.
+
+```json
+{ "code": "F1DCT8", "status": "open", "mode": "individual",
+  "canteen_name_en": "Shui Mu", "stall_name_en": "Noodles & Soups",
+  "pickup_at": "2026-12-26T11:50:00", "deadline_at": "2026-12-26T11:35:00",
+  "seconds_left": 1592, "is_open": true, "is_host": true, "is_member": true,
+  "member_count": 2,
+  "members": [{ "user_id": 12, "name": "Host", "is_host": true,
+                "status": "joined", "share_twd": 0, "owed_twd": 95,
+                "paid_at": null, "repaid_at": null, "order_code": null,
+                "items": [{ "name_en": "Beef Noodle Soup", "quantity": 1,
+                            "line_total_twd": 95 }] }],
+  "paid_total_twd": 0, "owed_total_twd": 95, "my_share_twd": 95,
+  "can_pay": true, "can_cancel": true }
+```
+
+### `POST /api/groups/{code}/join`
+Joins the group. The food a member orders from then goes into the
+group's cart, not their own.
+
+### `POST /api/groups/{code}/leave` — 204
+Leaves the group. 409 when they have already paid: the stall is cooking
+their food, and there are no refunds.
+
+### `POST /api/groups/{code}/cancel`
+Cancels the group. Only the host may.
+
+### `POST /api/groups/{code}/repay`
+Says that I have paid the host back. Only in *my treat* mode, and only
+after the host has paid.
+
+### `GET /api/groups/{code}/cart`
+What I have put in this group.
+
+### `POST /api/groups/{code}/cart/items` — 201
+`{"menu_item_id": 11, "quantity": 2, "choice_ids": [101]}`
+
+Only dishes from the group's own stall: a group is collected at one
+counter.
+
+### `PATCH /api/groups/{code}/cart/items/{id}`
+### `DELETE /api/groups/{code}/cart/items/{id}`
+### `DELETE /api/groups/{code}/cart`
+
+### `POST /api/groups/{code}/checkout`
+Pays for the group. In *everyone pays* mode a member pays for their own
+share; in *my treat* mode the host pays for everybody at once. The
+answer is the ordinary order view with `payment_url` added, so the
+customer goes to LINE Pay and comes back to their receipt.
+
+A group is settled with one payment for everybody, so cash is not
+offered here.
+
 ## The pickup times
 
 ### `GET /api/catalog/stalls/{id}/slots`
@@ -492,4 +576,4 @@ The most recent administrative actions.
 | M4 | `GET /api/vendor/queue`, `PATCH /api/vendor/tickets/{id}/status`, no-show marking |
 | M5 | Multi-stall checkout on `POST /api/orders` |
 | M6 | `GET /api/catalog/stalls/{id}/slots`, wait times |
-| M7 | `POST /api/groups`, `POST /api/groups/{code}/join` |
+| M7 | Done — the group order endpoints are above |

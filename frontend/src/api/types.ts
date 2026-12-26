@@ -168,3 +168,54 @@ export interface VendorCategory {
   name_zh: string
   items: VendorMenuItem[]
 }
+
+/* --- Group orders ------------------------------------------------------- */
+
+export type GroupMode = 'individual' | 'host_pays'
+
+export type GroupStatus = 'open' | 'closed' | 'completed' | 'cancelled'
+
+export type ParticipantStatus = 'joined' | 'paid' | 'excluded'
+
+export interface GroupMember {
+  user_id: number
+  name: string
+  is_host: boolean
+  is_viewer: boolean
+  status: ParticipantStatus
+  /** What this member owes, in whole TWD. */
+  share_twd: number
+  owed_twd: number
+  paid_at: string | null
+  /** When the member says they have paid the host back. */
+  repaid_at: string | null
+  order_code: string | null
+  items: { name_en: string; name_zh: string; quantity: number; line_total_twd: number }[]
+}
+
+export interface Group {
+  code: string
+  status: GroupStatus
+  mode: GroupMode
+  canteen_id: number
+  canteen_name_en: string
+  canteen_name_zh: string
+  stall_id: number | null
+  stall_name_en: string
+  stall_name_zh: string
+  pickup_at: string | null
+  pickup_slot_id: number | null
+  deadline_at: string
+  /** How long the group is still open, in seconds. */
+  seconds_left: number
+  is_open: boolean
+  is_host: boolean
+  is_member: boolean
+  member_count: number
+  members: GroupMember[]
+  paid_total_twd: number
+  owed_total_twd: number
+  my_share_twd: number
+  can_pay: boolean
+  can_cancel: boolean
+}

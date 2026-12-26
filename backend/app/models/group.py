@@ -70,6 +70,9 @@ class GroupParticipant(Base):
     )
     share_twd: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     paid_at: Mapped[Any | None] = mapped_column(Timestamp, nullable=True)
+    # Set when the member has paid the host back. The money moves between
+    # friends; this is only the tick that stops the host having to ask.
+    repaid_at: Mapped[Any | None] = mapped_column(Timestamp, nullable=True)
     status: Mapped[str] = mapped_column(ParticipantStatus, default="joined", nullable=False)
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
 

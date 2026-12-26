@@ -16,16 +16,33 @@ from app.models.user import User
 from app.services.pricing import PricedLine, price_line
 
 
-def get_active_cart(db: Session, user: User) -> Cart | None:
-    """The user's active cart, if there is one."""
-    return db.scalar(
+def get_active_cart(db: Session, user: User, group_id: int | None = None) -> Cart | None:
+    """The user's active cart, if there is one.
+
+    A group order has a cart of its own, so that the food a member puts in
+    for the group stays apart from the food they order for themselves.
+    """
+    query = (
         select(Cart)
         .options(
             selectinload(Cart.items).selectinload(CartItem.choices),
         )
         .where(Cart.user_id == user.id, Cart.status == "active")
-        .order_by(Cart.id.desc())
     )
+    if group_id is None:
+        query = query.where(Cart.group_id.is_(None))
+    else:
+        query = query.where(Cart.group_id == group_id)
+    return db.scalar(query.order_by(Cart.id.desc()))
+
+
+def create_cart(db: Session, user: User, canteen_id: int, group_id: int | None = None) -> Cart:
+    """A new cart for the user."""
+    cart = Cart(user_id=user.id, canteen_id=canteen_id, group_id=group_id, status="active")
+    db.add(cart)
+    db.commit()
+    db.refresh(cart)
+    return cart
 
 
 def get_or_create_cart(db: Session, user: User, canteen_id: int) -> Cart:
@@ -33,11 +50,7 @@ def get_or_create_cart(db: Session, user: User, canteen_id: int) -> Cart:
     cart = get_active_cart(db, user)
     if cart is not None:
         return cart
-    cart = Cart(user_id=user.id, canteen_id=canteen_id, status="active")
-    db.add(cart)
-    db.commit()
-    db.refresh(cart)
-    return cart
+    return create_cart(db, user, canteen_id)
 
 
 def _menu_item(db: Session, menu_item_id: int) -> MenuItem:
@@ -67,11 +80,26 @@ def add_item(
     quantity: int,
     choice_ids: list[int],
     note: str = "",
+    group_id: int | None = None,
+    stall_id: int | None = None,
 ) -> CartItem:
-    """Put a dish in the cart."""
+    """Put a dish in the cart.
+
+    A group order is collected at one counter, so a group cart only takes
+    dishes from that stall.
+    """
     item = _menu_item(db, menu_item_id)
     canteen_id = item.stall.canteen_id
-    cart = get_or_create_cart(db, user, canteen_id)
+
+    if stall_id is not None and item.stall_id != stall_id:
+        raise ConflictError("That dish is not from this group's stall.")
+
+    if group_id is None:
+        cart = get_or_create_cart(db, user, canteen_id)
+    else:
+        cart = get_active_cart(db, user, group_id=group_id)
+        if cart is None:
+            cart = create_cart(db, user, canteen_id, group_id=group_id)
 
     if cart.canteen_id != canteen_id:
         raise ConflictError(
@@ -113,10 +141,15 @@ def add_item(
 
 
 def update_item(
-    db: Session, user: User, cart_item_id: int, quantity: int, choice_ids: list[int]
+    db: Session,
+    user: User,
+    cart_item_id: int,
+    quantity: int,
+    choice_ids: list[int],
+    group_id: int | None = None,
 ) -> CartItem:
     """Change a line in the cart."""
-    cart_item = _cart_item(db, user, cart_item_id)
+    cart_item = _cart_item(db, user, cart_item_id, group_id=group_id)
     item = _menu_item(db, cart_item.menu_item_id)
 
     priced = price_line(db, item, quantity, choice_ids)
@@ -144,16 +177,16 @@ def update_item(
     return cart_item
 
 
-def remove_item(db: Session, user: User, cart_item_id: int) -> None:
+def remove_item(db: Session, user: User, cart_item_id: int, group_id: int | None = None) -> None:
     """Take a line out of the cart."""
-    cart_item = _cart_item(db, user, cart_item_id)
+    cart_item = _cart_item(db, user, cart_item_id, group_id=group_id)
     db.delete(cart_item)
     db.commit()
 
 
-def clear_cart(db: Session, user: User) -> None:
+def clear_cart(db: Session, user: User, group_id: int | None = None) -> None:
     """Empty the cart."""
-    cart = get_active_cart(db, user)
+    cart = get_active_cart(db, user, group_id=group_id)
     if cart is None:
         return
     for item in list(cart.items):
@@ -161,14 +194,34 @@ def clear_cart(db: Session, user: User) -> None:
     db.commit()
 
 
-def _cart_item(db: Session, user: User, cart_item_id: int) -> CartItem:
+def consume_cart(db: Session, user: User, group_id: int | None = None) -> None:
+    """The cart has become an order, so it is put away.
+
+    The rows stay, marked *converted*, so the order can be traced back to
+    what was ordered. The customer gets a fresh cart the next time.
+    """
+    cart = get_active_cart(db, user, group_id=group_id)
+    if cart is None:
+        return
+    cart.status = "converted"
+    db.commit()
+
+
+def _cart_item(
+    db: Session, user: User, cart_item_id: int, group_id: int | None = None
+) -> CartItem:
     """A line in the user's own cart."""
-    cart_item = db.scalar(
+    query = (
         select(CartItem)
         .options(selectinload(CartItem.choices))
         .join(Cart)
         .where(CartItem.id == cart_item_id, Cart.user_id == user.id, Cart.status == "active")
     )
+    if group_id is None:
+        query = query.where(Cart.group_id.is_(None))
+    else:
+        query = query.where(Cart.group_id == group_id)
+    cart_item = db.scalar(query)
     if cart_item is None:
         raise NotFoundError("That item is not in your cart.")
     return cart_item
@@ -192,6 +245,7 @@ def cart_view(db: Session, cart: Cart | None) -> dict:
             "canteen_id": None,
             "canteen_name_en": None,
             "canteen_name_zh": None,
+            "group_id": None,
             "subtotal_twd": 0,
             "options_total_twd": 0,
             "total_twd": 0,
@@ -227,6 +281,7 @@ def cart_view(db: Session, cart: Cart | None) -> dict:
         "canteen_id": cart.canteen_id,
         "canteen_name_en": canteen.name_en if canteen else None,
         "canteen_name_zh": canteen.name_zh if canteen else None,
+        "group_id": cart.group_id,
         "items": items,
         "subtotal_twd": subtotal,
         "options_total_twd": options_total,

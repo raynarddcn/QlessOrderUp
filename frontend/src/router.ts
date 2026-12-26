@@ -45,6 +45,18 @@ export const router = createRouter({
       meta: { chrome: 'tabs', title: 'nav.me', requiresAuth: true },
     },
     {
+      path: '/groups/new',
+      name: 'group-new',
+      component: () => import('@/views/GroupCreateView.vue'),
+      meta: { chrome: 'tabs', title: 'group.start', requiresAuth: true },
+    },
+    {
+      path: '/groups/:code',
+      name: 'group',
+      component: () => import('@/views/GroupView.vue'),
+      meta: { chrome: 'tabs', title: 'group.title', requiresAuth: true },
+    },
+    {
       path: '/checkout',
       name: 'checkout',
       component: () => import('@/views/CheckoutView.vue'),

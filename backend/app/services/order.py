@@ -19,6 +19,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.core.events import EVENT_ORDER_PAID, broker
 from app.db.types import utcnow
 from app.models.catalog import MenuItem, Stall
+from app.models.group import GroupOrder
 from app.models.order import (
     Cart,
     NoShowEvent,
@@ -53,24 +54,39 @@ def create_order(
     cart: Cart,
     payment_method: str,
     slot_ids: dict[int, int],
+    *,
+    group: GroupOrder | None = None,
+    pool: list[tuple[User, Cart]] | None = None,
 ) -> Order:
-    """Turn a cart into an order with one ticket per stall."""
+    """Turn a cart into an order with one ticket per stall.
+
+    ``pool`` is for a group order where the host pays for everybody: the
+    other members' carts are added to the same order, and every line
+    remembers who ordered it.
+    """
     if payment_method not in {"linepay", "cash"}:
         raise ConflictError("Unknown payment method.")
 
-    lines = cart_service.priced_lines(db, cart)
+    # Who ordered what: the buyer, or every member of a host-paid group.
+    sources: list[tuple[User, Cart]] = pool if pool is not None else [(user, cart)]
+
+    lines: list[tuple[User, PricedLine]] = []
+    for owner, source_cart in sources:
+        for line in cart_service.priced_lines(db, source_cart):
+            lines.append((owner, line))
     if not lines:
         raise ConflictError("The cart is empty.")
 
-    _check_stock(db, lines)
+    _check_stock(db, [line for _, line in lines])
 
-    subtotal = sum(line.unit_price_twd * line.quantity for line in lines)
-    options_total = sum(line.options_total_twd * line.quantity for line in lines)
+    subtotal = sum(line.unit_price_twd * line.quantity for _, line in lines)
+    options_total = sum(line.options_total_twd * line.quantity for _, line in lines)
 
     order = Order(
         code=order_code.new_order_code(),
         user_id=user.id,
         canteen_id=cart.canteen_id,
+        group_id=group.id if group is not None else None,
         payment_method=payment_method,
         payment_status="unpaid",
         status="pending_payment",
@@ -82,27 +98,30 @@ def create_order(
     db.flush()
 
     # One ticket per stall.
-    by_stall: dict[int, list[PricedLine]] = {}
-    for line in lines:
-        by_stall.setdefault(line.menu_item.stall_id, []).append(line)
+    by_stall: dict[int, list[tuple[User, PricedLine]]] = {}
+    for owner, line in lines:
+        by_stall.setdefault(line.menu_item.stall_id, []).append((owner, line))
 
     for stall_id, stall_lines in by_stall.items():
         ticket = Ticket(
             order_id=order.id,
             stall_id=stall_id,
             status="pending",
-            subtotal_twd=sum(line.unit_price_twd * line.quantity for line in stall_lines),
-            total_twd=sum(line.line_total_twd for line in stall_lines),
+            subtotal_twd=sum(line.unit_price_twd * line.quantity for _, line in stall_lines),
+            total_twd=sum(line.line_total_twd for _, line in stall_lines),
             pickup_slot_id=slot_ids.get(stall_id),
         )
         db.add(ticket)
         db.flush()
 
-        for line in stall_lines:
+        for owner, line in stall_lines:
             db.add(
                 TicketItem(
                     ticket_id=ticket.id,
                     menu_item_id=line.menu_item.id,
+                    # Who ordered it -- the kitchen needs to know whose dish
+                    # is whose when a host pays for the whole group.
+                    added_by=owner.id,
                     # The name and the price are copied, so the receipt stays
                     # right even after the vendor renames or hides the dish.
                     name_en=line.menu_item.name_en,
@@ -122,8 +141,16 @@ def create_order(
     db.commit()
     db.refresh(order)
 
-    # The hold: the stock and the slots are reserved for ten minutes.
-    hold_service.create_hold(db, order, cart, slot_ids)
+    # The hold: the stock and the slots are reserved for ten minutes. A
+    # host-paid group order takes one place in the pickup slot for every
+    # person it feeds.
+    hold_service.create_hold(
+        db,
+        order,
+        [source_cart for _, source_cart in sources],
+        slot_ids,
+        seats=len(sources),
+    )
     order.hold_expires_at = utcnow() + _minutes(hold_service.hold_minutes())
     db.commit()
     db.refresh(order)
@@ -135,6 +162,22 @@ def _minutes(count: int):
     from datetime import timedelta
 
     return timedelta(minutes=count)
+
+
+def discard_order(db: Session, order: Order) -> None:
+    """Undo an order that was never paid for.
+
+    The hold goes back and the order is closed. There is no money in it,
+    so nothing is refunded -- there was never anything to refund. The
+    customer can simply try again.
+    """
+    hold = hold_service.active_hold_for_order(db, order)
+    if hold is not None:
+        hold_service.release_hold(db, hold)
+
+    order.payment_status = "expired"
+    order.status = "cancelled"
+    db.commit()
 
 
 def _pickup_deadline(db: Session, order: Order):
@@ -334,6 +377,22 @@ def confirm_order(db: Session, order: Order, paid: bool = True) -> Order:
 
     db.commit()
     db.refresh(order)
+
+    # The cart has become an order. This happens when the money changes
+    # hands, not before: a customer who never finishes the payment keeps
+    # their cart and can try again. A group order has a cart for every
+    # member, and the group service puts those away.
+    if order.group_id is None:
+        order_user = db.get(User, order.user_id)
+        if order_user is not None:
+            cart_service.consume_cart(db, order_user)
+
+    # A group order settles its members: each one is marked as paid, and
+    # in *my treat* mode everybody owes the host their share.
+    if order.group_id is not None:
+        from app.services import group as group_service
+
+        group_service.mark_paid(db, order)
 
     # Tell the vendor's queue and the customer.
     for ticket in order.tickets:

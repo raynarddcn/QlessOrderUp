@@ -119,15 +119,21 @@ def create_order(
 
     if payload.payment_method == "cash":
         payment_service.confirm_cash(db, order)
-    else:
-        redirect_url = payment_service.start_payment(db, order)
-        view = order_service.order_view(db, order)
-        view["payment_url"] = redirect_url
-        return view
+        # The cart has become an order -- ``confirm_order`` puts it away.
+        return order_service.order_view(db, order)
 
-    # The cart has become an order.
-    cart_service.clear_cart(db, user)
-    return order_service.order_view(db, order)
+    try:
+        redirect_url = payment_service.start_payment(db, order)
+    except Exception:
+        # The payment provider refused the request, so no money has
+        # changed hands: the order is thrown away and the customer can
+        # simply try again with the cart they still have.
+        order_service.discard_order(db, order)
+        raise
+
+    view = order_service.order_view(db, order)
+    view["payment_url"] = redirect_url
+    return view
 
 
 @router.get("/orders")

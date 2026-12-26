@@ -17,8 +17,10 @@ const props = withDefaults(
     open: boolean
     /** Why the dish cannot be added, if it cannot. */
     disabledReason?: string
+    /** The group the dish is ordered for, if it is a group order. */
+    groupCode?: string
   }>(),
-  { disabledReason: '' },
+  { disabledReason: '', groupCode: '' },
 )
 
 const emit = defineEmits<{ close: []; added: [] }>()
@@ -92,7 +94,7 @@ async function addToCart(): Promise<void> {
   busy.value = true
   error.value = null
   try {
-    await cart.add(props.item.id, quantity.value, choiceIds.value)
+    await cart.add(props.item.id, quantity.value, choiceIds.value, '', props.groupCode)
     emit('added')
     emit('close')
   } catch (err) {

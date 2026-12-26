@@ -25,7 +25,14 @@ const cartOpen = ref(false)
 /** The chrome comes from the route: `tabs`, `plain` or `staff`. */
 const chrome = computed(() => (route.meta.chrome as 'tabs' | 'plain' | 'staff') ?? 'tabs')
 const title = computed(() => (route.meta.title as string) ?? '')
-const showCartBar = computed(() => route.meta.cartBar === true)
+
+/**
+ * The cart bar shows the customer's own basket. On a group page the
+ * dishes go into the group, so the bar would be the wrong thing to show.
+ */
+const showCartBar = computed(
+  () => route.meta.cartBar === true && typeof route.query.group !== 'string',
+)
 
 async function goCheckout(): Promise<void> {
   cartOpen.value = false

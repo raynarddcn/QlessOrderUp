@@ -109,6 +109,49 @@ hour of the pickup time, the stall may mark it as a **no-show**. The first
 one is a warning; the second one stops you paying with cash. LINE Pay keeps
 working. If it was a mistake, ask an administrator to undo it.
 
+## Ordering together (團購)
+
+Sometimes a group of friends orders from the same stall and collects at
+the same time. That is a **group order**.
+
+**Starting one.** Open the stall, and start a group order from there. Pick
+the **pickup time** everybody will collect at, and who is paying:
+
+| | Everyone pays | My treat |
+| --- | --- | --- |
+| Who pays | Each member pays for their own dishes with LINE Pay | The host pays for everybody, once |
+| What the app shows | Who has paid and who has not | What each member owes the host |
+| Settling up | Nothing — each person paid for themselves | Between friends, afterwards |
+
+The group closes **at least fifteen minutes before the pickup**, so
+everybody has a fair chance to pay. When the deadline passes, the group
+closes and anybody who has not paid is dropped from it.
+
+**Joining one.** The host shares the link (it looks like
+`/groups/XXXXXX`). Open it, tap **Join this group**, and the dishes you
+add from then on go into the **group's** cart — your own basket is left
+alone. The group page shows:
+
+- the stall, the collection time and the deadline, with the time left on
+  a countdown,
+- **Group code** — six characters, so the host can read it out loud,
+- who is in the group and who has paid,
+- your own group order, with its total.
+
+**Paying.** In *everyone pays* mode, each member taps **Pay my share** and
+pays with LINE Pay as usual; the stall sees their dishes once the money
+has changed hands. In *my treat* mode, the host taps **Pay for everybody**
+and pays the whole lot in one go; the app then shows what each member
+owes, and each of them can tick off **I have paid the host back** so the
+host does not have to ask.
+
+A group is settled with one payment for everybody, so **cash is not
+offered** for a group order.
+
+**A note on LINE.** If you open the link inside LINE's own browser, it
+cannot sign in with Google. The app shows an **Open in your browser**
+link, which hands the page to your normal browser.
+
 ---
 
 # For stall vendors
@@ -159,6 +202,17 @@ picked for.
 
 Tickets only move **forwards**. There is no refund and no cancellation, so
 a ticket that has been picked up stays picked up.
+
+### Group orders in the queue
+
+When a group orders from your stall, the queue looks the same — one
+ticket per person in *everyone pays* mode, each with its own pickup
+number.
+
+In *my treat* mode the host pays for the whole group, so there is **one
+ticket** with everybody's dishes on it. The app records who ordered each
+dish, so you can still bag them by name: the dishes are listed in the
+order they were added, and the group page shows each member's subtotal.
 
 ## No-shows
 

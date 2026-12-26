@@ -51,6 +51,11 @@ class Cart(Base):
     canteen_id: Mapped[int] = mapped_column(
         ForeignKey("canteens.id", ondelete="CASCADE"), nullable=False
     )
+    # Set when the cart belongs to a group order. The group keeps its own
+    # cart, so a member's group dishes stay apart from their own.
+    group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("group_orders.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     status: Mapped[str] = mapped_column(CartStatus, default="active", nullable=False, index=True)
     created_at: Mapped[Any] = mapped_column(Timestamp, default=utcnow, nullable=False)
     updated_at: Mapped[Any] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow, nullable=False)
@@ -140,6 +145,11 @@ class Hold(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     canteen_id: Mapped[int] = mapped_column(ForeignKey("canteens.id"), nullable=False)
+    # The order this hold belongs to. It is what makes the hold findable
+    # when the same person has more than one order on the go.
+    order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     status: Mapped[str] = mapped_column(HoldStatus, default="active", nullable=False, index=True)
     expires_at: Mapped[Any] = mapped_column(Timestamp, nullable=False, index=True)
     created_at: Mapped[Any] = mapped_column(Timestamp, default=utcnow, nullable=False)
@@ -273,6 +283,11 @@ class TicketItem(Base):
     )
     menu_item_id: Mapped[int | None] = mapped_column(
         ForeignKey("menu_items.id", ondelete="SET NULL"), nullable=True
+    )
+    # Who ordered this line. In a group order where the host pays for
+    # everybody, the kitchen still needs to know whose dish is whose.
+    added_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
     )
     name_en: Mapped[str] = mapped_column(String(120), nullable=False)
     name_zh: Mapped[str] = mapped_column(String(120), nullable=False)

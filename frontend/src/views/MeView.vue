@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 
+import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { useGroupStore } from '@/stores/groups'
 import { useI18nStore } from '@/stores/i18n'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSessionStore } from '@/stores/session'
@@ -11,6 +13,7 @@ import { useSessionStore } from '@/stores/session'
 const session = useSessionStore()
 const realtime = useRealtimeStore()
 const i18n = useI18nStore()
+const groups = useGroupStore()
 const router = useRouter()
 
 const user = computed(() => session.user)
@@ -19,6 +22,10 @@ async function signOut(): Promise<void> {
   await session.signOut()
   await router.push('/signin')
 }
+
+onMounted(async () => {
+  await groups.load()
+})
 </script>
 
 <template>
@@ -78,9 +85,42 @@ async function signOut(): Promise<void> {
 
     <!-- Your group orders -->
     <div class="card p-5">
-      <h3 class="text-sm font-semibold text-ink-900">{{ i18n.t('me.groups') }}</h3>
-      <p class="mt-2 text-[15px] text-ink-500">
-        {{ i18n.t('me.groupsHint') }}
+      <div class="flex items-start justify-between gap-3">
+        <h3 class="text-sm font-semibold text-ink-900">{{ i18n.t('me.groups') }}</h3>
+        <RouterLink
+          to="/groups/new"
+          class="shrink-0 rounded-lg border border-ink-200 px-3 py-1.5 text-sm font-medium text-ink-700 transition hover:bg-ink-50"
+        >
+          {{ i18n.t('group.start') }}
+        </RouterLink>
+      </div>
+
+      <ul v-if="groups.groups.length" class="mt-3 space-y-2">
+        <li v-for="group in groups.groups" :key="group.code">
+          <RouterLink
+            :to="`/groups/${group.code}`"
+            class="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-ink-100 px-3 py-2 transition hover:bg-ink-50"
+          >
+            <span class="min-w-0">
+              <span class="block truncate text-[15px] font-medium text-ink-900">
+                {{ i18n.pick(group.stall_name_en, group.stall_name_zh) }}
+              </span>
+              <span class="block truncate text-xs text-ink-500">
+                {{ i18n.pick(group.canteen_name_en, group.canteen_name_zh) }}
+                ·
+                {{ i18n.t('group.members', { count: group.member_count }) }}
+              </span>
+            </span>
+            <AppBadge
+              :tone="group.is_open ? 'success' : group.status === 'completed' ? 'info' : 'neutral'"
+            >
+              {{ i18n.t(`group.status.${group.status}`) }}
+            </AppBadge>
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else class="mt-2 text-[15px] text-ink-500">
+        {{ i18n.t('group.noneHint') }}
       </p>
     </div>
 

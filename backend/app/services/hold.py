@@ -51,31 +51,39 @@ def hold_minutes() -> int:
 def create_hold(
     db: Session,
     order: Order,
-    cart: Cart,
+    carts: list[Cart],
     slot_ids: dict[int, int],
+    seats: int = 1,
 ) -> Hold:
-    """Reserve the cart's items and its pickup slots.
+    """Reserve the carts' items and the pickup slots.
 
     ``slot_ids`` maps a stall id to the pickup slot that stall's ticket
-    will use.
+    will use. ``seats`` is how many people the order is for: a group
+    order where the host pays for everybody still takes up that many
+    places in the pickup slot.
     """
     hold = Hold(
         user_id=order.user_id,
         canteen_id=order.canteen_id,
+        order_id=order.id,
         status="active",
         expires_at=utcnow() + timedelta(minutes=hold_minutes()),
     )
     db.add(hold)
     db.flush()
 
-    for cart_item in cart.items:
-        db.add(HoldItem(hold_id=hold.id, menu_item_id=cart_item.menu_item_id, qty=cart_item.qty))
+    for cart in carts:
+        for cart_item in cart.items:
+            db.add(
+                HoldItem(hold_id=hold.id, menu_item_id=cart_item.menu_item_id, qty=cart_item.qty)
+            )
 
     for stall_id, slot_id in slot_ids.items():
         slot = db.get(PickupSlot, slot_id)
         if slot is None:
             raise ConflictError("That pickup time is not available.")
-        db.add(HoldSlot(hold_id=hold.id, pickup_slot_id=slot.id))
+        for _ in range(max(seats, 1)):
+            db.add(HoldSlot(hold_id=hold.id, pickup_slot_id=slot.id))
 
     db.commit()
     db.refresh(hold)
@@ -131,6 +139,15 @@ def expire_holds(db: Session) -> int:
 
 def active_hold_for_order(db: Session, order: Order) -> Hold | None:
     """The hold belonging to an order, if it has one."""
+    if order.id is not None:
+        hold = db.scalar(
+            select(Hold).where(Hold.order_id == order.id, Hold.status == "active")
+            .order_by(Hold.id.desc())
+        )
+        if hold is not None:
+            return hold
+    # Older holds, made before the order link existed, are found the old
+    # way: the newest active hold of that person at that canteen.
     return db.scalar(
         select(Hold).where(Hold.user_id == order.user_id, Hold.canteen_id == order.canteen_id)
         .order_by(Hold.id.desc())

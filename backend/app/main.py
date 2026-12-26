@@ -23,6 +23,7 @@ from app.api.routers import admin as admin_router
 from app.api.routers import auth as auth_router
 from app.api.routers import catalog as catalog_router
 from app.api.routers import events as events_router
+from app.api.routers import groups as groups_router
 from app.api.routers import notifications as notifications_router
 from app.api.routers import orders as orders_router
 from app.api.routers import payments as payments_router
@@ -78,8 +79,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 async def _expire_holds_forever() -> None:
-    """Release the holds that have run out, every half minute."""
+    """Release the holds that have run out, every half minute.
+
+    The same sweep closes the group orders whose deadline has passed: a
+    member who has not paid by then is dropped from the group.
+    """
     from app.db.session import session_scope
+    from app.services.group import expire_groups
     from app.services.hold import expire_holds
 
     while True:
@@ -87,8 +93,11 @@ async def _expire_holds_forever() -> None:
         try:
             with session_scope() as db:
                 released = expire_holds(db)
+                closed = expire_groups(db)
             if released:
                 logger.info("Released %s expired hold(s)", released)
+            if closed:
+                logger.info("Closed %s expired group order(s)", closed)
         except Exception:  # noqa: BLE001 - the sweeper must not die
             logger.exception("The hold sweeper failed")
 
@@ -127,6 +136,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router.router)
     app.include_router(catalog_router.router)
     app.include_router(events_router.router)
+    app.include_router(groups_router.router)
     app.include_router(notifications_router.router)
     app.include_router(orders_router.router)
     app.include_router(payments_router.router)

@@ -214,6 +214,33 @@ def check_page(page, path: str, label: str, width: int) -> None:
     page.screenshot(path=str(SHOTS / f"{label}-{width}.png"), full_page=False)
 
 
+def make_group(page) -> str | None:
+    """Start a group order, so the group pages have something in them."""
+    stalls = page.request.get(f"{BASE}/api/catalog/canteens").json()
+    if not stalls or not stalls[0]["stalls"]:
+        return None
+
+    stall_id = stalls[0]["stalls"][0]["id"]
+    slots = page.request.get(f"{BASE}/api/catalog/stalls/{stall_id}/slots").json()
+    # A group closes at least fifteen minutes before the pickup, so the
+    # slot has to be far enough away. The slots run from now into the
+    # future, so the last free one is always far enough.
+    free = [s for s in slots if s["free_slots"] > 0]
+    if not free:
+        return None
+    slot = free[-1]
+
+    response = page.request.post(
+        f"{BASE}/api/groups",
+        data={"pickup_slot_id": slot["id"], "mode": "individual"},
+        headers={"Content-Type": "application/json"},
+    )
+    if response.status != 201:
+        print(f"  The group could not be started: {response.status} {response.text()[:120]}")
+        return None
+    return response.json()["code"]
+
+
 def main() -> int:
     print("UI acceptance check\n")
 
@@ -248,6 +275,14 @@ def main() -> int:
 
                 ok, detail = single_status(page)
                 check("stall: the status is said once", ok, detail)
+
+            # The group pages, if a group can be started.
+            code = make_group(page)
+            if code:
+                check_page(page, "/groups/new", "group-new", width)
+                check_page(page, f"/groups/{code}", "group", width)
+            else:
+                print("  [skip] the group pages -- no group could be started")
 
             context.close()
         browser.close()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import type { MenuItem } from '@/api/types'
 import { mergedWeek, slotTime, todayHours } from '@/api/hours'
@@ -21,6 +21,16 @@ const catalog = useCatalogStore()
 const i18n = useI18nStore()
 
 const stallId = Number(route.params.id)
+
+/**
+ * The group the dishes are being ordered for, if the page was opened from
+ * a group. The dishes then go into the group's cart, not into the
+ * customer's own basket.
+ */
+const groupCode = computed(() => {
+  const value = route.query.group
+  return typeof value === 'string' ? value.toUpperCase() : ''
+})
 
 const selectedDish = ref<MenuItem | null>(null)
 const dishOpen = ref(false)
@@ -164,10 +174,19 @@ const orderProblem = computed(() => {
       </div>
     </div>
 
+    <!-- The group this order is for -->
+    <RouterLink
+      v-if="groupCode"
+      :to="`/groups/${groupCode}`"
+      class="flex items-center justify-between gap-3 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-900"
+    >
+      <span class="min-w-0 truncate">{{ i18n.t('group.orderingFor') }}</span>
+      <span class="shrink-0 font-medium">{{ i18n.t('group.openLink') }} →</span>
+    </RouterLink>
+
     <!-- One row of information: the status and today's hours -->
     <div v-if="catalog.stall" class="flex items-center justify-between gap-2">
       <p class="min-w-0 truncate text-[15px] text-ink-600">{{ statusLine }}</p>
-
       <button
         v-if="week.length"
         type="button"
@@ -265,6 +284,7 @@ const orderProblem = computed(() => {
       :item="selectedDish"
       :open="dishOpen"
       :disabled-reason="orderProblem"
+      :group-code="groupCode"
       @close="dishOpen = false"
     />
   </section>

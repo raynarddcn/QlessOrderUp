@@ -84,6 +84,7 @@ backend/
       payment.py         starting and confirming a payment
       linepay.py         the LINE Pay client
       order_code.py      the order code and the pickup number
+      group.py           group orders (團購): the deadline and the split
       audit.py           the administrative trail
     locale/            en.json / zh_TW.json -- the interface vocabulary
     static/            the built SPA (generated, gitignored)
@@ -288,11 +289,33 @@ depend on the schema being frozen.
 | M4 | Vendor queue, cash mode, no-show rules, admin overrides | **done** |
 | M5 | Multi-stall cart and per-stall tickets | **done** as part of M3 |
 | M6 | Live wait times | **done** |
-| M7 | Group orders (團購) | next |
+| M7 | Group orders (團購) | **done** |
 
 **M3 has to pull in the minimum of the slot work** (generating the slots,
 the capacity check and reserving one in the hold), because the hold has to
 check that the selected slot has room. The wait-time display stays in M6.
+
+### Where M7 left things
+
+- **A group hangs off one pickup slot**, so it is collected at one counter
+  at one time. The rules live in `app/services/group.py`; the router
+  (`app/api/routers/groups.py`) only moves data in and out.
+- **The deadline** is never later than fifteen minutes before the pickup.
+  The sweeper that releases the expired holds also closes the groups
+  (`expire_groups`): anybody who has not paid is dropped and their group
+  cart is emptied.
+- **A cart belongs to a group as well as to a person** (`carts.group_id`),
+  so the food a member orders for the group stays apart from the food
+  they order for themselves. Only the group's own stall may go into it.
+- **Two ways to pay**: `individual` — each member pays for their own
+  share with LINE Pay; `host_pays` — the host pays for the lot, once, and
+  the app works out who owes what. **Cash is not offered** for a group
+  order: it is paid at the counter, one person at a time.
+- **A host-paid group ticket records whose dish is whose**
+  (`ticket_items.added_by`), so the kitchen can still bag them by name.
+- **The shared link carries `openExternalBrowser=1`**, because LINE's own
+  browser cannot sign in with Google; the app shows an "Open in your
+  browser" link there.
 
 ### Where M6 left things
 
@@ -351,9 +374,9 @@ check that the selected slot has room. The wait-time display stays in M6.
   `X-LINE-Authorization-Nonce`. The answers arrive with HTTP 200 even when
   they refuse, so the `returnCode` is what decides.
 - The pickup slots only exist inside the stall's opening hours.
-- **One schema question is still open**: an order has no `hold_id`, so the
-  hold is found by matching the newest active hold for the same user and
-  canteen. A column would be cleaner — one small migration.
+- **The hold question is settled**: a hold now points at its order
+  (`holds.order_id`), so the hold is found for the right order even when
+  the same person has more than one on the go.
 
 ## 10. Where to look
 
@@ -367,4 +390,5 @@ check that the selected slot has room. The wait-time display stays in M6.
   the list of what still has to be verified against the live sandbox.
 - `docs/demo-runbook.md` — how to run the demo, and how to demo it from a
   phone through a tunnel.
-- `M2_STATUS.md` — what the last milestone delivered, and what is next.
+- `M7_STATUS.md` — what the group orders (團購) delivered, and what is
+  still to be done.

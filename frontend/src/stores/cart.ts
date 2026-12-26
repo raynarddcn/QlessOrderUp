@@ -62,8 +62,12 @@ export const useCartStore = defineStore('cart', () => {
     quantity: number,
     choiceIds: number[],
     note = '',
+    groupCode = '',
   ): Promise<void> {
-    cart.value = await api.post<CartView>('/api/cart/items', {
+    // A group order has a cart of its own, so the dish goes there rather
+    // than into the customer's own basket.
+    const path = groupCode ? `/api/groups/${groupCode}/cart/items` : '/api/cart/items'
+    cart.value = await api.post<CartView>(path, {
       menu_item_id: menuItemId,
       quantity,
       choice_ids: choiceIds,

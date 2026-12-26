@@ -106,11 +106,13 @@ Examples: *Spice* (single, required), *Size* (single, required),
 ## Cart, holds and slots
 
 ### `carts`
-`id` PK, `user_id` FK, `canteen_id` FK, `status`
-CHECK('active','converted','abandoned'), `created_at`, `updated_at`
+`id` PK, `user_id` FK, `canteen_id` FK, `group_id` FK group_orders NULL,
+`status` CHECK('active','converted','abandoned'), `created_at`, `updated_at`
 
 > One active cart per user. A cart may only contain items from **one**
-> canteen — switching canteens requires clearing the cart.
+> canteen — switching canteens requires clearing the cart. A cart with a
+> `group_id` belongs to a 團購, so the food a member orders for the group
+> is kept apart from the food they order for themselves.
 
 ### `cart_items`
 `id` PK, `cart_id` FK, `menu_item_id` FK, `stall_id` FK, `qty`, `note`,
@@ -189,12 +191,14 @@ Cash     : cash_due -> cooking -> ready -> picked_up
 Paid tickets never move backwards and are never cancelled by a vendor.
 
 ### `ticket_items`
-`id` PK, `ticket_id` FK, `menu_item_id` FK, `name_en`, `name_zh` (snapshot),
+`id` PK, `ticket_id` FK, `menu_item_id` FK, `added_by` FK users NULL,
+`name_en`, `name_zh` (snapshot),
 `unit_price_twd` (snapshot), `qty`, `note`, `options_json` (snapshot of the
 selected options and their price deltas)
 
 > Snapshots keep receipts correct even after the vendor renames or hides an
-> item.
+> item. `added_by` says who ordered which dish, so the kitchen can bag a
+> host-paid group order by name.
 
 ### `payments`
 `id` PK, `order_id` FK, `provider` CHECK('linepay','cash'),
@@ -220,15 +224,20 @@ selected options and their price deltas)
 `pickup_slot_id` FK, `mode` CHECK('individual','host_pays'), `deadline_at`,
 `status` CHECK('open','closed','completed','cancelled'), `created_at`
 
+> The pickup slot names the stall, and the stall names the canteen: a group
+> is collected at one counter at one time. The deadline is never later than
+> fifteen minutes before the pickup, so everybody has a fair chance to pay.
+
 ### `group_participants`
 `id` PK, `group_id` FK, `user_id` FK, `order_id` FK NULL, `share_twd`,
-`paid_at`, `status` CHECK('joined','paid','excluded'),
+`paid_at`, `repaid_at` NULL, `status` CHECK('joined','paid','excluded'),
 UNIQUE(`group_id`,`user_id`)
 
 > Default mode is **individual pay**: every participant pays their own share,
 > and anyone who has not paid by the deadline is excluded. "My Treat" mode
 > has the host pay the whole total, with the per-person breakdown generated
-> from `share_twd`.
+> from `share_twd`; `repaid_at` is the tick that says a member has paid the
+> host back.
 
 ## Supporting tables
 
