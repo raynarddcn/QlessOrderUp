@@ -34,6 +34,7 @@ const busy = ref(false)
 const error = ref<string | null>(null)
 const copied = ref(false)
 const activeMember = ref<number | null>(null)
+const paymentMethod = ref<'linepay' | 'cash'>('linepay')
 
 let ticker: number | undefined
 
@@ -110,12 +111,14 @@ async function checkout(): Promise<void> {
   try {
     const order = await api.post<{ code: string; payment_url?: string }>(
       `/api/groups/${code.value}/checkout`,
+      { payment_method: paymentMethod.value },
     )
     if (order.payment_url) {
       // Out to LINE Pay, and back to the receipt.
       window.location.href = order.payment_url
       return
     }
+    // Cash: the order is confirmed and the receipt is waiting.
     await router.push(`/orders/${order.code}`)
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
@@ -468,6 +471,34 @@ onUnmounted(() => {
 
       <!-- The buttons -->
       <div class="space-y-2">
+        <!-- How to pay: LINE Pay, or cash at the counter -->
+        <div v-if="group.can_pay" class="grid grid-cols-2 gap-2">
+          <button
+            class="rounded-xl border p-3 text-left transition"
+            :class="
+              paymentMethod === 'linepay'
+                ? 'border-brand-600 bg-brand-50'
+                : 'border-ink-200 hover:bg-ink-50'
+            "
+            @click="paymentMethod = 'linepay'"
+          >
+            <span class="block text-sm font-medium text-ink-900">LINE Pay</span>
+          </button>
+          <button
+            class="rounded-xl border p-3 text-left transition"
+            :class="
+              paymentMethod === 'cash'
+                ? 'border-brand-600 bg-brand-50'
+                : 'border-ink-200 hover:bg-ink-50'
+            "
+            @click="paymentMethod = 'cash'"
+          >
+            <span class="block text-sm font-medium text-ink-900">
+              {{ i18n.t('checkout.cash') }}
+            </span>
+          </button>
+        </div>
+
         <AppButton
           v-if="group.can_pay"
           size="lg"

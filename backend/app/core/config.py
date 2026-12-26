@@ -73,7 +73,7 @@ class Settings(BaseSettings):
 
     # --- Business rules ---------------------------------------------------
     hold_minutes: int = 10
-    cash_spending_cap_twd: int = 500
+    cash_spending_cap_twd: int = 1000
     max_unpaid_cash_orders: int = 1
 
     # --- Derived helpers --------------------------------------------------

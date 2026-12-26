@@ -94,7 +94,7 @@ that Google verified it.
 | --- | --- | --- |
 | How | You are sent to LINE to approve the payment, then come back | Nothing to do now — you pay at the counter |
 | When | The order is confirmed the moment LINE approves it | The order is confirmed at once, and the stall knows to expect cash |
-| Limits | — | One unpaid cash order at a time, and at most NT$500 per order |
+| Limits | — | One unpaid cash order at a time, and at most NT$1,000 per order |
 
 > **All paid orders are final.** There is no refund and no cancellation.
 
@@ -148,8 +148,9 @@ and pays the whole lot in one go; the app then shows what each member
 owes, and each of them can tick off **I have paid the host back** so the
 host does not have to ask.
 
-A group is settled with one payment for everybody, so **cash is not
-offered** for a group order.
+A group order can be paid with **LINE Pay** or in **cash** at the counter,
+like any other order. The cash limit is the same: **NT$1,000** per
+order.
 
 **A note on LINE.** If you open the link inside LINE's own browser, it
 cannot sign in with Google. The app shows an **Open in your browser**

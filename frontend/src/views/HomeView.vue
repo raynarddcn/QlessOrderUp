@@ -5,15 +5,14 @@ import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import type { Canteen, StallSummary } from '@/api/types'
 import DishImage from '@/components/DishImage.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
 import { useSessionStore } from '@/stores/session'
 
 /**
- * The home screen: the active order, the filters, and then the canteens --
- * each with the name and the stalls inside it.
+ * The home screen: the active order, and then the canteens -- each with
+ * the name and the stalls inside it.
  */
 const catalog = useCatalogStore()
 const session = useSessionStore()
@@ -26,10 +25,9 @@ interface OrderSummary {
 }
 
 const orders = ref<OrderSummary[]>([])
-const withoutOpen = ref(false)
 
 onMounted(async () => {
-  await Promise.all([catalog.loadCanteens(), catalog.loadFilters()])
+  await catalog.loadCanteens()
   if (session.user) {
     try {
       orders.value = await api.get<OrderSummary[]>('/api/orders')
@@ -56,30 +54,12 @@ const activeLabel = computed(() => {
   return `${ticket?.pickup_label ?? order.code} · ${status}`
 })
 
-/** The canteens, with the stalls that match the filters. */
+/** The canteens, with the stalls inside each one. */
 const visibleCanteens = computed(() =>
   canteens.value
-    .map((canteen) => ({
-      canteen,
-      stalls: canteen.stalls.filter((stall) => matches(stall)),
-    }))
+    .map((canteen) => ({ canteen, stalls: canteen.stalls }))
     .filter((entry) => entry.stalls.length > 0),
 )
-
-function matches(stall: StallSummary): boolean {
-  const wanted = catalog.dietary
-  const avoided = catalog.excludedAllergens
-  if (!wanted.length && !avoided.length) return true
-  const hasAll = wanted.every((flag) => stall.dietary.includes(flag))
-  const avoidsAll = avoided.every((allergen) => !stall.allergens.includes(allergen))
-  return hasAll && avoidsAll
-}
-
-function toggle(list: string[], value: string): void {
-  const index = list.indexOf(value)
-  if (index === -1) list.push(value)
-  else list.splice(index, 1)
-}
 
 function pickTime(stall: StallSummary): string {
   if (!stall.next_slot_at) return ''
@@ -88,8 +68,6 @@ function pickTime(stall: StallSummary): string {
     minute: '2-digit',
   })
 }
-
-const ALLERGENS = ['egg', 'peanut', 'dairy', 'gluten', 'soy', 'shellfish']
 </script>
 
 <template>
@@ -104,96 +82,15 @@ const ALLERGENS = ['egg', 'peanut', 'dairy', 'gluten', 'soy', 'shellfish']
       <span class="shrink-0 text-xs opacity-70">{{ i18n.t('order.view') }}</span>
     </RouterLink>
 
-    <!-- The filters -->
-    <div
-      class="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      <button
-        v-for="flag in catalog.filterOptions.dietary"
-        :key="flag"
-        class="min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition"
-        :class="
-          catalog.dietary.includes(flag)
-            ? 'border-brand-600 bg-brand-50 text-brand-700'
-            : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
-        "
-        @click="toggle(catalog.dietary, flag)"
-      >
-        {{ i18n.t(flag === 'veg' ? 'catalog.filter.vegetarian' : 'catalog.filter.halal') }}
-      </button>
-
-      <!-- One "Without:" chip that opens the allergens to avoid -->
-      <div class="relative shrink-0">
-        <button
-          class="min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition"
-          :class="
-            catalog.excludedAllergens.length
-              ? 'border-amber-500 bg-amber-50 text-amber-800'
-              : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
-          "
-          @click="withoutOpen = !withoutOpen"
-        >
-          {{ i18n.t('catalog.filter.without') }}
-        </button>
-
-        <div
-          v-if="withoutOpen"
-          class="absolute left-0 top-full z-30 mt-2 w-44 rounded-xl border border-ink-200 bg-white p-2 shadow-lift"
-        >
-          <button
-            v-for="allergen in ALLERGENS"
-            :key="allergen"
-            class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm transition hover:bg-ink-50"
-            @click="toggle(catalog.excludedAllergens, allergen)"
-          >
-            <span
-              class="flex size-4 items-center justify-center rounded border"
-              :class="
-                catalog.excludedAllergens.includes(allergen)
-                  ? 'border-amber-600 bg-amber-600'
-                  : 'border-ink-300'
-              "
-            >
-              <span
-                v-if="catalog.excludedAllergens.includes(allergen)"
-                class="size-1.5 rounded-full bg-white"
-              />
-            </span>
-            {{ allergen }}
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- The canteens, and the stalls in each one -->
     <div v-if="catalog.loading" class="space-y-3">
       <SkeletonCard v-for="index in 4" :key="index" :lines="1" />
     </div>
 
-    <EmptyState
-      v-else-if="visibleCanteens.length === 0"
-      :title="i18n.t('state.noCanteens.title')"
-      :description="i18n.t('state.noCanteens.description')"
-      icon="🍜"
-    >
-      <button
-        class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white"
-        @click="catalog.dietary = []; catalog.excludedAllergens = []"
-      >
-        {{ i18n.t('catalog.filter.clear') }}
-      </button>
-    </EmptyState>
-
     <div v-for="entry in visibleCanteens" :key="entry.canteen.id" class="space-y-2">
       <h2 class="text-lg font-semibold tracking-tight text-ink-900">
         {{ i18n.pick(entry.canteen.name_en, entry.canteen.name_zh) }}
       </h2>
-      <p
-        v-if="i18n.pick(entry.canteen.desc_en, entry.canteen.desc_zh)"
-        class="text-[15px] text-ink-500"
-      >
-        {{ i18n.pick(entry.canteen.desc_en, entry.canteen.desc_zh) }}
-      </p>
 
       <div class="space-y-2 pt-1">
         <RouterLink

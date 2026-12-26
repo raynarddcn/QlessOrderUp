@@ -637,6 +637,25 @@ def test_a_refused_payment_leaves_the_group_as_it_was(
     assert all(hold.status == "expired" for hold in holds)
 
 
+def test_a_group_order_can_be_paid_in_cash(client: TestClient, db: Session) -> None:
+    """A group order may be paid at the counter, like any other."""
+    rice, _ = _make_catalogue(db)
+    _user(db, "host@gapp.nthu.edu.tw")
+    _sign_in(client, "host@gapp.nthu.edu.tw")
+    slot = _slot(db, rice.stall_id)
+    code = client.post("/api/groups", json={"pickup_slot_id": slot.id}).json()["code"]
+
+    client.post(f"/api/groups/{code}/cart/items", json={"menu_item_id": rice.id, "quantity": 1})
+    response = client.post(f"/api/groups/{code}/checkout", json={"payment_method": "cash"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["payment_status"] == "cash_due"
+    assert body["total_twd"] == 75
+    # Cash is confirmed at once, so the member is settled.
+    view = client.get(f"/api/groups/{code}").json()
+    assert view["members"][0]["status"] == "paid"
+
+
 def test_the_own_cart_survives_a_refused_payment(
     client: TestClient, db: Session, monkeypatch
 ) -> None:

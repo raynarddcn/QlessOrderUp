@@ -13,7 +13,7 @@ from app.core.deps import get_current_user
 from app.core.errors import ConflictError, NotFoundError, PermissionError_
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.groups import GroupCreate
+from app.schemas.groups import GroupCheckout, GroupCreate
 from app.schemas.orders import CartItemAdd, CartItemUpdate
 from app.services import cart as cart_service
 from app.services import group as group_service
@@ -186,6 +186,7 @@ def clear_group_cart(
 @router.post("/{code}/checkout")
 def checkout_group(
     code: str,
+    payload: GroupCheckout = GroupCheckout(),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -196,10 +197,7 @@ def checkout_group(
     pays for everybody at once, and the order holds all the dishes.
     """
     group = group_service.get_group(db, code)
-
-    # A group is settled with one payment for everybody, so cash -- which
-    # is paid at the counter, one person at a time -- does not fit.
-    payment_method = "linepay"
+    payment_method = payload.payment_method
 
     stall_id = group_service.group_stall_id(db, group)
     slot_ids = {stall_id: group.pickup_slot_id}
@@ -212,6 +210,17 @@ def checkout_group(
         pool = group_service.pooled_carts(db, group)
         if not pool:
             raise ConflictError("Nobody has added anything to the group yet.")
+
+        shares = {
+            member.id: cart_service.cart_view(db, member_cart)["total_twd"]
+            for member, member_cart in pool
+        }
+        total = sum(shares.values())
+
+        # The cash rules are checked **before** the order is created, so a
+        # refused cash order never leaves a half-made order behind.
+        if payment_method == "cash":
+            payment_service.check_cash_allowed(db, user, total)
 
         order = order_service.create_order(
             db,
@@ -226,21 +235,32 @@ def checkout_group(
         for member, member_cart in pool:
             participant = group_service.participant_for(db, group, member)
             if participant is not None:
-                participant.share_twd = cart_service.cart_view(db, member_cart)["total_twd"]
+                participant.share_twd = shares[member.id]
                 participant.order_id = order.id
         db.commit()
     else:
-        participant = group_service.check_member_can_pay(db, group, user)
+        group_service.check_member_can_pay(db, group, user)
         cart = group_service.group_cart(db, group, user)
         if not cart.items:
             raise ConflictError("Your group order is empty.")
 
+        total = cart_service.cart_view(db, cart)["total_twd"]
+
+        if payment_method == "cash":
+            payment_service.check_cash_allowed(db, user, total)
+
         order = order_service.create_order(
             db, user, cart, payment_method, slot_ids, group=group
         )
-        participant.order_id = order.id
-        participant.share_twd = order.total_twd
+        participant = group_service.participant_for(db, group, user)
+        if participant is not None:
+            participant.order_id = order.id
+            participant.share_twd = total
         db.commit()
+
+    if payment_method == "cash":
+        payment_service.confirm_cash(db, order)
+        return order_service.order_view(db, order)
 
     redirect_url = _start_payment(db, group, order)
     view = order_service.order_view(db, order)
