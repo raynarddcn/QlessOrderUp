@@ -45,7 +45,8 @@ logger = logging.getLogger(__name__)
 #: Where each role lands after signing in.
 ROLE_HOME = {
     ROLE_ADMIN: "/admin",
-    ROLE_VENDOR: "/vendor",
+    # A vendor lands on the orders, which is what they are there for.
+    ROLE_VENDOR: "/vendor/queue",
     ROLE_CONSUMER: "/",
 }
 

@@ -304,6 +304,50 @@ def test_the_administrator_can_revert_a_no_show(client: TestClient, db: Session)
     assert db.query(NoShowEvent).one().is_active is False
 
 
+def test_the_queue_only_shows_paid_orders(client: TestClient, db: Session) -> None:
+    """An unpaid order is not the kitchen's business yet."""
+    _, item = _catalogue(db)
+    stall = db.query(Stall).first()
+    _people(db, stall)
+    _sign_in_vendor(client)
+
+    order = Order(
+        code="OU-QUEUE001",
+        user_id=1,
+        canteen_id=stall.canteen_id,
+        payment_method="linepay",
+        payment_status="unpaid",
+        status="pending_payment",
+        subtotal_twd=75,
+        options_total_twd=0,
+        total_twd=75,
+    )
+    db.add(order)
+    db.flush()
+    db.add(Ticket(order_id=order.id, stall_id=stall.id, status="pending"))
+    db.commit()
+
+    assert client.get("/api/vendor/queue").json() == []
+
+    # Once it is paid for, it shows up.
+    ticket = db.query(Ticket).one()
+    ticket.status = "paid"
+    order.payment_status = "paid"
+    db.commit()
+
+    queue = client.get("/api/vendor/queue").json()
+    assert len(queue) == 1
+    assert queue[0]["order_code"] == "OU-QUEUE001"
+
+
+def test_a_vendor_lands_on_the_orders(client: TestClient, db: Session) -> None:
+    """Signing in takes a vendor to the queue, which is what they are there for."""
+    from app.api.routers.auth import ROLE_HOME
+    from app.services.auth import ROLE_VENDOR
+
+    assert ROLE_HOME[ROLE_VENDOR] == "/vendor/queue"
+
+
 def test_the_administrator_can_lift_the_cash_ban(client: TestClient, db: Session) -> None:
     _people(db)
     customer = db.query(User).filter_by(email="student@gapp.nthu.edu.tw").one()

@@ -5,6 +5,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppTabBar from '@/components/ui/AppTabBar.vue'
 import { useCartStore } from '@/stores/cart'
 import { useI18nStore } from '@/stores/i18n'
+import { useSessionStore } from '@/stores/session'
+import { usePageTitle } from '@/composables/usePageTitle'
 
 /**
  * The page shell every consumer page uses.
@@ -29,6 +31,14 @@ const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
 const i18n = useI18nStore()
+const session = useSessionStore()
+const { pageTitle } = usePageTitle()
+
+/**
+ * The title in the top bar. A page may name it itself -- the vendor pages
+ * name the **canteen** instead of the screen.
+ */
+const titleText = computed(() => pageTitle.value || i18n.t(props.title))
 
 const emit = defineEmits<{ openCart: [] }>()
 
@@ -43,6 +53,11 @@ const languageButton = computed(() => (i18n.isZh ? 'EN' : '中'))
 function goBack(): void {
   if (window.history.length > 1) router.back()
   else router.push('/')
+}
+
+async function signOut(): Promise<void> {
+  await session.signOut()
+  await router.push('/signin')
 }
 
 const cartLabel = computed(() =>
@@ -70,7 +85,31 @@ const cartLabel = computed(() =>
         </RouterLink>
 
         <div v-else class="flex min-w-0 items-center gap-2">
+          <!--
+            The staff pages have no back arrow: going back would take a
+            vendor out of the app. They get a sign-out button instead.
+          -->
           <button
+            v-if="variant === 'staff'"
+            type="button"
+            class="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-700 transition hover:bg-ink-100"
+            @click="signOut"
+          >
+            <svg
+              class="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" stroke-linecap="round" />
+              <path d="M10 17l-5-5 5-5M5 12h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {{ i18n.t('nav.signOut') }}
+          </button>
+          <button
+            v-else
             type="button"
             class="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-700 transition hover:bg-ink-100"
             :aria-label="i18n.t('common.back')"
@@ -88,7 +127,7 @@ const cartLabel = computed(() =>
             </svg>
           </button>
           <h1 v-if="title" class="truncate text-base font-semibold text-ink-900">
-            {{ i18n.t(title) }}
+            {{ titleText }}
           </h1>
         </div>
 

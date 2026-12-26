@@ -21,6 +21,20 @@ from app.services import order_code
 #: The statuses that are still in the kitchen.
 OPEN_STATUSES = ("paid", "cash_due", "cooking", "ready")
 
+#: The statuses a vendor may see at all.
+#:
+#: A ticket only exists for the vendor once the money has changed hands:
+#: paid with LINE Pay, or cash due at the counter. An order that has not
+#: been paid for is not the kitchen's business.
+VISIBLE_STATUSES = (
+    "paid",
+    "cash_due",
+    "cooking",
+    "ready",
+    "picked_up",
+    "no_show",
+)
+
 #: How long after the pickup time a cash order may be marked as a no-show.
 NO_SHOW_GRACE_MINUTES = 30
 
@@ -34,7 +48,12 @@ def queue_for_stall(db: Session, stall_id: int) -> list[dict]:
             selectinload(Ticket.order),
             selectinload(Ticket.pickup_slot),
         )
-        .where(Ticket.stall_id == stall_id)
+        .where(
+            Ticket.stall_id == stall_id,
+            # A vendor only ever sees an order that has been paid for
+            # (or is cash on its way). An unpaid one is not theirs yet.
+            Ticket.status.in_(VISIBLE_STATUSES),
+        )
         .order_by(Ticket.id)
     ).all()
 

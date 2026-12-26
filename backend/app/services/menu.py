@@ -98,6 +98,8 @@ def vendor_stalls(db: Session, user: User) -> list[dict]:
         {
             "id": stall.id,
             "canteen_id": stall.canteen_id,
+            "canteen_name_en": stall.canteen.name_en,
+            "canteen_name_zh": stall.canteen.name_zh,
             "name_en": stall.name_en,
             "name_zh": stall.name_zh,
             "image_url": stall.image_url,

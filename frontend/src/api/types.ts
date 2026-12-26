@@ -134,6 +134,8 @@ export interface FilterOptions {
 export interface VendorStall {
   id: number
   canteen_id: number
+  canteen_name_en: string
+  canteen_name_zh: string
   name_en: string
   name_zh: string
   image_url: string | null

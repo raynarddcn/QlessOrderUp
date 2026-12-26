@@ -7,8 +7,10 @@ const props = withDefaults(
     open: boolean
     title: string
     description?: string
+    /** A wider pop-up, for the editors that need the room. */
+    wide?: boolean
   }>(),
-  { description: '' },
+  { description: '', wide: false },
 )
 
 const emit = defineEmits<{ close: [] }>()
@@ -29,7 +31,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       @click.self="emit('close')"
     >
       <div
-        class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-lift"
+        class="w-full rounded-2xl bg-white p-5 shadow-lift"
+        :class="wide ? 'max-w-2xl' : 'max-w-sm'"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
