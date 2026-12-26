@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { ApiError } from '@/api/client'
 import type { MenuItem } from '@/api/types'
 import AppButton from '@/components/ui/AppButton.vue'
 import { useMoney } from '@/composables/useMoney'
@@ -98,10 +99,23 @@ async function addToCart(): Promise<void> {
     emit('added')
     emit('close')
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    // A refusal -- the cart already has food from another stall, say --
+    // has to be seen, and the sheet covers the bottom of the screen, so
+    // it floats above everything instead.
+    const message = refusalMessage(err)
+    error.value = message
+    cart.notify(message)
   } finally {
     busy.value = false
   }
+}
+
+/** The wording of a refusal, in the customer's language. */
+function refusalMessage(err: unknown): string {
+  const code = err instanceof ApiError ? err.code : ''
+  if (code === 'cart_other_stall') return i18n.t('cart.otherStall')
+  if (code === 'cart_other_canteen') return i18n.t('cart.otherCanteen')
+  return err instanceof Error ? err.message : String(err)
 }
 </script>
 

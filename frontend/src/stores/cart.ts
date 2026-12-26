@@ -39,6 +39,8 @@ export const useCartStore = defineStore('cart', () => {
   const cart = ref<CartView | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  /** A message to float near the bottom of the screen. */
+  const notice = ref('')
 
   const items = computed(() => cart.value?.items ?? [])
   const total = computed(() => cart.value?.total_twd ?? 0)
@@ -75,6 +77,19 @@ export const useCartStore = defineStore('cart', () => {
     })
   }
 
+  /**
+   * Say something the customer has to know about, near the bottom of the
+   * screen. The sheet covers the bottom, so a refusal that happens while
+   * it is open would otherwise be invisible.
+   */
+  function notify(message: string): void {
+    notice.value = message
+  }
+
+  function clearNotice(): void {
+    notice.value = ''
+  }
+
   async function update(itemId: number, quantity: number, choiceIds: number[]): Promise<void> {
     cart.value = await api.patch<CartView>(`/api/cart/items/${itemId}`, {
       quantity,
@@ -94,6 +109,7 @@ export const useCartStore = defineStore('cart', () => {
     cart,
     loading,
     error,
+    notice,
     items,
     total,
     itemCount,
@@ -103,5 +119,7 @@ export const useCartStore = defineStore('cart', () => {
     update,
     remove,
     clear,
+    notify,
+    clearNotice,
   }
 })

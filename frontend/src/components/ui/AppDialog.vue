@@ -30,19 +30,24 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       class="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40 p-4 sm:items-center"
       @click.self="emit('close')"
     >
+      <!--
+        The dialog is a column with a fixed maximum height: the heading
+        and the buttons stay put, and only the body scrolls. Without the
+        limit a long editor runs off the screen and cannot be reached.
+      -->
       <div
-        class="w-full rounded-2xl bg-white p-5 shadow-lift"
+        class="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl bg-white p-5 shadow-lift"
         :class="wide ? 'max-w-2xl' : 'max-w-sm'"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
       >
-        <h2 class="text-base font-semibold text-ink-900">{{ title }}</h2>
-        <p v-if="description" class="mt-1.5 text-sm text-ink-600">{{ description }}</p>
-        <div v-if="$slots.default" class="mt-4">
+        <h2 class="shrink-0 text-base font-semibold text-ink-900">{{ title }}</h2>
+        <p v-if="description" class="mt-1.5 shrink-0 text-sm text-ink-600">{{ description }}</p>
+        <div v-if="$slots.default" class="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <slot />
         </div>
-        <div class="mt-5 flex justify-end gap-2">
+        <div class="mt-5 flex shrink-0 justify-end gap-2">
           <slot name="actions" :close="() => emit('close')" />
         </div>
       </div>

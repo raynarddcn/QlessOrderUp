@@ -109,10 +109,11 @@ Examples: *Spice* (single, required), *Size* (single, required),
 `id` PK, `user_id` FK, `canteen_id` FK, `group_id` FK group_orders NULL,
 `status` CHECK('active','converted','abandoned'), `created_at`, `updated_at`
 
-> One active cart per user. A cart may only contain items from **one**
-> canteen — switching canteens requires clearing the cart. A cart with a
-> `group_id` belongs to a 團購, so the food a member orders for the group
-> is kept apart from the food they order for themselves.
+> One active cart per user. A cart may only contain items from **one
+> stall** — the food is collected at one counter, so switching stalls
+> requires clearing the cart. A cart with a `group_id` belongs to a 團購, so
+> the food a member orders for the group is kept apart from the food they
+> order for themselves.
 
 ### `cart_items`
 `id` PK, `cart_id` FK, `menu_item_id` FK, `stall_id` FK, `qty`, `note`,

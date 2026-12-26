@@ -320,13 +320,13 @@ onMounted(load)
         </div>
 
         <div v-if="addingStall" class="mt-3 grid gap-3 sm:grid-cols-3">
-          <AppSelect v-model="newStall.canteen_id" :label="i18n.t('nav.canteens')">
+          <AppSelect v-model="newStall.canteen_id" :label="i18n.t('admin.stallLocation')">
             <option v-for="canteen in canteens" :key="canteen.id" :value="canteen.id">
               {{ i18n.pick(canteen.name_en, canteen.name_zh) }}
             </option>
           </AppSelect>
-          <AppInput v-model="newStall.name_en" :label="i18n.t('vendor.dishName')" />
-          <AppInput v-model="newStall.name_zh" :label="i18n.t('vendor.chineseName')" />
+          <AppInput v-model="newStall.name_en" :label="i18n.t('admin.stallName')" />
+          <AppInput v-model="newStall.name_zh" :label="i18n.t('admin.stallChineseName')" />
           <div class="sm:col-span-3 flex justify-end gap-2">
             <AppButton variant="secondary" size="sm" @click="addingStall = false">
               {{ i18n.t('common.cancel') }}

@@ -169,9 +169,10 @@ tablet, three on a desktop.
    pause notice, then the menu by category with a pinned category bar.
    Tapping a dish opens a **bottom sheet** with the option groups, a
    quantity stepper and one big *Add to cart* button at the bottom.
-3. **Cart** — a bottom sheet reached from a fixed bottom bar. **One
-   canteen per cart**: adding from another canteen asks whether to start a
-   new one.
+3. **Cart** — a bottom sheet reached from a fixed bottom bar. **One stall
+   per cart**: the food is collected at one counter, so adding from
+   another stall is refused, and a message floats near the bottom saying
+   so.
 4. **Checkout (`/checkout`)** — where and when (the pickup time slot), what
    (one line per stall ticket, so the split is visible), and how (LINE Pay
    or cash), with the **ten-minute hold countdown** next to the total.

@@ -288,5 +288,11 @@
   "order.status.refused": "Refused",
   "order.status.pending_payment": "Waiting for payment",
   "order.status.confirmed": "Confirmed",
-  "order.status.completed": "Completed"
+  "order.status.completed": "Completed",
+  "cart.otherStall": "Your cart already has food from another stall.",
+  "cart.otherCanteen": "Your cart already has food from another canteen.",
+  "order.ongoing": "Ongoing orders",
+  "admin.stallLocation": "Stall location",
+  "admin.stallName": "Stall name",
+  "admin.stallChineseName": "Chinese name"
 }

@@ -4,6 +4,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import CartSheet from '@/components/CartSheet.vue'
 import ConsumerShell from '@/components/layout/ConsumerShell.vue'
+import AppToast from '@/components/ui/AppToast.vue'
 import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { useI18nStore } from '@/stores/i18n'
@@ -74,4 +75,7 @@ onUnmounted(() => stopListening?.())
   </ConsumerShell>
 
   <CartSheet :open="cartOpen" @close="cartOpen = false" @checkout="goCheckout" />
+
+  <!-- The refusals float above the sheet, so they are actually seen. -->
+  <AppToast :message="cart.notice" @close="cart.clearNotice()" />
 </template>

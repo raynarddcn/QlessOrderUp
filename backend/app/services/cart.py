@@ -85,8 +85,10 @@ def add_item(
 ) -> CartItem:
     """Put a dish in the cart.
 
-    A group order is collected at one counter, so a group cart only takes
-    dishes from that stall.
+    A cart holds the food of **one stall**: the order is collected at one
+    counter, so mixing stalls in one basket makes a mess of the pickup.
+    A group order is collected at one counter too, so a group cart only
+    takes dishes from that stall.
     """
     item = _menu_item(db, menu_item_id)
     canteen_id = item.stall.canteen_id
@@ -104,8 +106,19 @@ def add_item(
     if cart.canteen_id != canteen_id:
         raise ConflictError(
             "Your cart already has food from another canteen.",
+            code="cart_other_canteen",
             details={"cart_canteen_id": cart.canteen_id, "item_canteen_id": canteen_id},
         )
+
+    # One stall per cart.
+    other_stalls = {row.stall_id for row in cart.items} - {item.stall_id}
+    if other_stalls:
+        raise ConflictError(
+            "Your cart already has food from another stall.",
+            code="cart_other_stall",
+            details={"cart_stall_ids": sorted(other_stalls), "item_stall_id": item.stall_id},
+        )
+
     if not item.is_available:
         raise ConflictError("That dish is sold out.")
 

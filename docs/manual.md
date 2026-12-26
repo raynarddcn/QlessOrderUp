@@ -79,11 +79,13 @@ that Google verified it.
    Set the quantity and press **Add to cart**. The price updates as you go.
 4. **The cart.** The bar at the bottom of the screen shows the total; tap it
    to open the cart. You can change the quantity or remove a line.
-   **One canteen per cart** — if you add something from another canteen the
-   app asks whether to start a new cart.
-5. **Checkout.** Pick a **pickup time** for each stall (only the times the
-   stall is open, and full ones are greyed out). Check the split — one line
-   per stall — and choose how to pay.
+   **One stall per cart** — the food is collected at one counter, so if
+   you add something from another stall the app refuses and says so near
+   the bottom of the screen. Empty the cart first, or order from the other
+   stall another time.
+5. **Checkout.** Pick a **pickup time** for the stall (only the times the
+   stall is open, and full ones are greyed out). Check the total and
+   choose how to pay.
 
 ## Paying
 

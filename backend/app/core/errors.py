@@ -20,9 +20,20 @@ class AppError(Exception):
     status_code = 400
     code = "app_error"
 
-    def __init__(self, message: str, *, details: dict | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str | None = None,
+        details: dict | None = None,
+    ) -> None:
         super().__init__(message)
         self.message = message
+        # A refusal may carry its own code, so the interface can say the
+        # right thing in the customer's language rather than repeating the
+        # English message.
+        if code is not None:
+            self.code = code
         self.details = details or {}
 
     def to_payload(self) -> dict:

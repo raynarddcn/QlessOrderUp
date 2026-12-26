@@ -37,12 +37,26 @@ const loading = ref(true)
 
 const FINISHED = ['picked_up', 'no_show']
 
+/**
+ * The orders that are still running.
+ *
+ * An order is running while one of its tickets is: the ones the kitchen
+ * is still cooking, and the ones waiting to be collected.
+ */
 const active = computed(() =>
   orders.value.filter((order) => order.tickets.some((ticket) => !FINISHED.includes(ticket.status))),
 )
 
+/**
+ * The orders that are done, newest first.
+ *
+ * The API already sends them newest first, but the list is sorted again
+ * here so the page does not depend on that.
+ */
 const history = computed(() =>
-  orders.value.filter((order) => order.tickets.every((ticket) => FINISHED.includes(ticket.status))),
+  orders.value
+    .filter((order) => order.tickets.every((ticket) => FINISHED.includes(ticket.status)))
+    .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()),
 )
 
 /** The spending, this month and all time. */
@@ -73,17 +87,25 @@ function day(iso: string | null): string {
   })
 }
 
-const STEPS = ['paid', 'cooking', 'ready', 'picked_up']
+/**
+ * The one thing that is true about a ticket right now.
+ *
+ * A row of little steps -- paid, preparing, ready, picked up -- says four
+ * things at once and reads as noise. One word says where the food is.
+ */
+const STATUS: Record<string, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand' }> = {
+  pending: { label: 'order.status.pending', tone: 'neutral' },
+  paid: { label: 'order.status.paid', tone: 'info' },
+  cash_due: { label: 'order.status.cash_due', tone: 'warning' },
+  cooking: { label: 'order.status.cooking', tone: 'warning' },
+  ready: { label: 'order.status.ready', tone: 'success' },
+  picked_up: { label: 'order.status.picked_up', tone: 'neutral' },
+  no_show: { label: 'order.status.no_show', tone: 'danger' },
+  cancelled: { label: 'order.status.cancelled', tone: 'neutral' },
+}
 
-function stepState(ticket: Ticket, step: string): 'done' | 'now' | 'todo' {
-  if (ticket.status === 'no_show') return 'todo'
-  if (ticket.status === 'cash_due') return step === 'paid' ? 'now' : 'todo'
-  const index = STEPS.indexOf(ticket.status)
-  const stepIndex = STEPS.indexOf(step)
-  if (index < 0) return 'todo'
-  if (stepIndex < index) return 'done'
-  if (stepIndex === index) return 'now'
-  return 'todo'
+function statusOf(ticket: Ticket): { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand' } {
+  return STATUS[ticket.status] ?? { label: 'order.status.pending', tone: 'neutral' }
 }
 
 onMounted(async () => {
@@ -121,56 +143,52 @@ onMounted(async () => {
 
     <p v-if="loading" class="text-[15px] text-ink-500">{{ i18n.t('common.loading') }}</p>
 
-    <!-- The orders that are running -->
-    <div v-for="order in active" :key="order.code" class="card p-5">
-      <div class="flex items-baseline justify-between gap-3">
-        <p class="font-mono text-sm text-ink-500">{{ order.code }}</p>
-        <p class="text-sm text-ink-500">{{ day(order.created_at) }}</p>
-      </div>
+    <!-- The orders that are still running -->
+    <section v-if="active.length" class="space-y-3">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500">
+        {{ i18n.t('order.ongoing') }}
+      </h2>
 
-      <div
-        v-for="ticket in order.tickets"
-        :key="ticket.id"
-        class="mt-4 flex flex-wrap items-center gap-4 border-t border-ink-100 pt-4"
-      >
-        <p class="text-4xl font-bold tabular-nums text-ink-900">
-          {{ ticket.pickup_label ?? '—' }}
-        </p>
+      <div v-for="order in active" :key="order.code" class="card p-5">
+        <div class="flex items-baseline justify-between gap-3">
+          <p class="font-mono text-sm text-ink-500">{{ order.code }}</p>
+          <p class="text-sm text-ink-500">{{ day(order.created_at) }}</p>
+        </div>
 
-        <div class="min-w-0 flex-1">
-          <p class="truncate font-medium text-ink-900">
-            {{ i18n.pick(ticket.stall_name_en, ticket.stall_name_zh) }}
+        <div
+          v-for="ticket in order.tickets"
+          :key="ticket.id"
+          class="mt-4 flex flex-wrap items-center gap-4 border-t border-ink-100 pt-4"
+        >
+          <p class="text-4xl font-bold tabular-nums text-ink-900">
+            {{ ticket.pickup_label ?? '—' }}
           </p>
-          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span
-              v-for="step in STEPS"
-              :key="step"
-              class="rounded-full px-2 py-0.5 text-xs font-medium"
-              :class="{
-                'bg-emerald-100 text-emerald-800': stepState(ticket, step) === 'done',
-                'bg-brand-600 text-white': stepState(ticket, step) === 'now',
-                'bg-ink-100 text-ink-500': stepState(ticket, step) === 'todo',
-              }"
-            >
-              {{ i18n.t(`order.status.${step}`) }}
-            </span>
-            <AppBadge v-if="ticket.status === 'cash_due'" tone="warning">
-              {{ i18n.t('order.status.cash_due') }}
+
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium text-ink-900">
+              {{ i18n.pick(ticket.stall_name_en, ticket.stall_name_zh) }}
+            </p>
+            <!-- One word, not four steps: where the food is right now. -->
+            <AppBadge class="mt-1.5" :tone="statusOf(ticket).tone">
+              {{ i18n.t(statusOf(ticket).label) }}
             </AppBadge>
           </div>
         </div>
+
+        <RouterLink
+          :to="`/orders/${order.code}`"
+          class="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline"
+        >
+          {{ i18n.t('order.viewReceipt') }}
+        </RouterLink>
       </div>
+    </section>
 
-      <RouterLink
-        :to="`/orders/${order.code}`"
-        class="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline"
-      >
-        {{ i18n.t('order.viewReceipt') }}
-      </RouterLink>
-    </div>
+    <!-- A rule between the two, so the eye knows where one ends -->
+    <hr v-if="active.length && history.length" class="border-ink-200" />
 
-    <!-- The history -->
-    <div v-if="history.length" class="space-y-2">
+    <!-- The orders that are done, newest first -->
+    <section v-if="history.length" class="space-y-2">
       <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500">
         {{ i18n.t('order.history') }}
       </h2>
@@ -189,7 +207,7 @@ onMounted(async () => {
         </div>
         <span class="shrink-0 tabular-nums text-ink-700">{{ format(order.total_twd) }}</span>
       </RouterLink>
-    </div>
+    </section>
 
     <EmptyState
       v-if="!loading && orders.length === 0"

@@ -11,10 +11,14 @@ from app.models.user import User
 
 
 def _make_catalogue(db: Session) -> tuple[MenuItem, MenuItem, int]:
-    """Two stalls in one canteen, each with one dish.
+    """Two stalls in one canteen.
 
-    The rice dish has a **required** option group, so every test that adds
-    it has to answer the group -- and the drink dish has no group at all.
+    The **rice** stall has two dishes: the rice, which has a **required**
+    option group, and the noodles, which has no group at all. The drinks
+    stall is empty -- a test that needs a dish there adds one.
+
+    A cart holds the food of one stall, so the two dishes of the rice
+    stall are what a customer can put in one basket.
     """
     canteen = Canteen(name_en="Hua-Ling", name_zh="華齡餐廳")
     db.add(canteen)
@@ -47,15 +51,15 @@ def _make_catalogue(db: Session) -> tuple[MenuItem, MenuItem, int]:
         dietary_flags="[]",
         allergens="[]",
     )
-    drink = MenuItem(
-        stall_id=second.id,
-        name_en="Bubble Tea",
-        name_zh="珍珠奶茶",
+    noodle = MenuItem(
+        stall_id=first.id,
+        name_en="Fried Noodles",
+        name_zh="炒麵",
         price_twd=55,
         dietary_flags="[]",
         allergens="[]",
     )
-    db.add_all([rice, drink])
+    db.add_all([rice, noodle])
     db.flush()
 
     group = OptionGroup(
@@ -73,9 +77,28 @@ def _make_catalogue(db: Session) -> tuple[MenuItem, MenuItem, int]:
     db.add(mild)
     db.commit()
     db.refresh(rice)
-    db.refresh(drink)
+    db.refresh(noodle)
     db.refresh(mild)
-    return rice, drink, mild.id
+    return rice, noodle, mild.id
+
+
+def _drink(db: Session, canteen_id: int) -> MenuItem:
+    """A dish in the drinks stall, for the tests that need a second stall."""
+    from app.models.catalog import Stall
+
+    stall = db.query(Stall).filter(Stall.canteen_id == canteen_id, Stall.name_en == "Drinks").one()
+    drink = MenuItem(
+        stall_id=stall.id,
+        name_en="Bubble Tea",
+        name_zh="珍珠奶茶",
+        price_twd=55,
+        dietary_flags="[]",
+        allergens="[]",
+    )
+    db.add(drink)
+    db.commit()
+    db.refresh(drink)
+    return drink
 
 
 def _consumer(db: Session) -> User:
@@ -213,6 +236,24 @@ def test_the_cart_belongs_to_one_canteen(client: TestClient, db: Session) -> Non
     assert "canteen" in response.json()["error"]["message"].lower()
 
 
+def test_the_cart_belongs_to_one_stall(client: TestClient, db: Session) -> None:
+    """The food is collected at one counter, so one stall per cart."""
+    rice, _, mild = _make_catalogue(db)
+    drink = _drink(db, rice.stall.canteen_id)
+    _consumer(db)
+    _sign_in(client)
+
+    client.post(
+        "/api/cart/items", json={"menu_item_id": rice.id, "quantity": 1, "choice_ids": [mild]}
+    )
+    response = client.post(
+        "/api/cart/items", json={"menu_item_id": drink.id, "quantity": 1}
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "cart_other_stall"
+    assert "stall" in response.json()["error"]["message"].lower()
+
+
 def test_the_cart_can_be_emptied(client: TestClient, db: Session) -> None:
     _, drink, _ = _make_catalogue(db)
     _consumer(db)
@@ -228,35 +269,30 @@ def test_the_cart_can_be_emptied(client: TestClient, db: Session) -> None:
 
 def _checkout(client: TestClient, db: Session, payment_method: str = "cash") -> dict:
     """Put two dishes in the cart and check out."""
-    rice, drink, mild = _make_catalogue(db)
+    rice, noodle, mild = _make_catalogue(db)
     _consumer(db)
     _sign_in(client)
 
     client.post(
         "/api/cart/items", json={"menu_item_id": rice.id, "quantity": 1, "choice_ids": [mild]}
     )
-    client.post("/api/cart/items", json={"menu_item_id": drink.id, "quantity": 1})
+    client.post("/api/cart/items", json={"menu_item_id": noodle.id, "quantity": 1})
 
     rice_slots = client.get(f"/api/catalog/stalls/{rice.stall_id}/slots").json()
-    drink_slots = client.get(f"/api/catalog/stalls/{drink.stall_id}/slots").json()
     response = client.post(
         "/api/orders",
         json={
             "payment_method": payment_method,
-            "slot_ids": {
-                str(rice.stall_id): rice_slots[0]["id"],
-                str(drink.stall_id): drink_slots[0]["id"],
-            },
+            "slot_ids": {str(rice.stall_id): rice_slots[0]["id"]},
         },
     )
     return response.json()
 
 
-def test_an_order_is_split_into_one_ticket_per_stall(
-    client: TestClient, db: Session
-) -> None:
+def test_an_order_is_one_ticket_for_the_stall(client: TestClient, db: Session) -> None:
+    """A cart holds one stall, so an order is one ticket."""
     body = _checkout(client, db)
-    assert len(body["tickets"]) == 2
+    assert len(body["tickets"]) == 1
     assert body["total_twd"] == 130
     assert body["payment_status"] == "cash_due"
 
