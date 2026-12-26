@@ -205,6 +205,7 @@ def test_a_sold_out_dish_cannot_be_added(client: TestClient, db: Session) -> Non
 
 
 def test_the_cart_belongs_to_one_canteen(client: TestClient, db: Session) -> None:
+    """A dish from another canteen is another stall, so it is refused too."""
     rice, _, mild = _make_catalogue(db)
     other_canteen = Canteen(name_en="Ching-Shin", name_zh="清心園")
     db.add(other_canteen)
@@ -233,7 +234,30 @@ def test_the_cart_belongs_to_one_canteen(client: TestClient, db: Session) -> Non
         "/api/cart/items", json={"menu_item_id": other_item.id, "quantity": 1}
     )
     assert response.status_code == 409
-    assert "canteen" in response.json()["error"]["message"].lower()
+    assert response.json()["error"]["code"] == "cart_other_stall"
+
+
+def test_an_empty_cart_does_not_stand_in_the_way(client: TestClient, db: Session) -> None:
+    """A cart left over from an earlier order must not block a new one.
+
+    The row is still there, pointing at the old canteen, but there is
+    nothing in it -- so the dish goes in.
+    """
+    rice, noodle, mild = _make_catalogue(db)
+    _consumer(db)
+    _sign_in(client)
+
+    # A cart with a dish, emptied afterwards: the row survives.
+    client.post(
+        "/api/cart/items", json={"menu_item_id": rice.id, "quantity": 1, "choice_ids": [mild]}
+    )
+    client.delete("/api/cart")
+
+    response = client.post(
+        "/api/cart/items", json={"menu_item_id": noodle.id, "quantity": 1}
+    )
+    assert response.status_code == 201
+    assert response.json()["total_twd"] == 55
 
 
 def test_the_cart_belongs_to_one_stall(client: TestClient, db: Session) -> None:

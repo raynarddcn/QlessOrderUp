@@ -289,10 +289,10 @@
   "order.status.pending_payment": "Waiting for payment",
   "order.status.confirmed": "Confirmed",
   "order.status.completed": "Completed",
-  "cart.otherStall": "Your cart already has food from another stall.",
-  "cart.otherCanteen": "Your cart already has food from another canteen.",
+  "cart.otherStall": "Your cart already has items from other stalls.",
   "order.ongoing": "Ongoing orders",
   "admin.stallLocation": "Stall location",
   "admin.stallName": "Stall name",
-  "admin.stallChineseName": "Chinese name"
+  "admin.stallChineseName": "Chinese name",
+  "cart.emptyBar": "Your cart is empty"
 }

@@ -290,9 +290,9 @@
   "order.status.confirmed": "已確認",
   "order.status.completed": "已完成",
   "cart.otherStall": "購物車裡已經有其他攤位的餐點了。",
-  "cart.otherCanteen": "購物車裡已經有其他餐廳的餐點了。",
   "order.ongoing": "進行中的訂單",
   "admin.stallLocation": "攤位位置",
   "admin.stallName": "攤位名稱",
-  "admin.stallChineseName": "中文名稱"
+  "admin.stallChineseName": "中文名稱",
+  "cart.emptyBar": "購物車是空的"
 }

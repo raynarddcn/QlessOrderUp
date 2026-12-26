@@ -33,13 +33,11 @@ const { format, formatDelta } = useMoney()
 const quantity = ref(1)
 const chosen = ref<Record<number, number[]>>({})
 const busy = ref(false)
-const error = ref<string | null>(null)
 
 watch(
   () => props.item,
   (item) => {
     quantity.value = 1
-    error.value = null
     chosen.value = {}
     if (!item) return
     // Start from the default of every group.
@@ -88,12 +86,8 @@ function isChosen(groupId: number, choiceId: number): boolean {
 
 async function addToCart(): Promise<void> {
   if (!props.item) return
-  if (props.disabledReason) {
-    error.value = props.disabledReason
-    return
-  }
+  if (props.disabledReason) return
   busy.value = true
-  error.value = null
   try {
     await cart.add(props.item.id, quantity.value, choiceIds.value, '', props.groupCode)
     emit('added')
@@ -101,10 +95,8 @@ async function addToCart(): Promise<void> {
   } catch (err) {
     // A refusal -- the cart already has food from another stall, say --
     // has to be seen, and the sheet covers the bottom of the screen, so
-    // it floats above everything instead.
-    const message = refusalMessage(err)
-    error.value = message
-    cart.notify(message)
+    // it floats above everything instead of sitting in the sheet.
+    cart.notify(refusalMessage(err))
   } finally {
     busy.value = false
   }
@@ -114,7 +106,6 @@ async function addToCart(): Promise<void> {
 function refusalMessage(err: unknown): string {
   const code = err instanceof ApiError ? err.code : ''
   if (code === 'cart_other_stall') return i18n.t('cart.otherStall')
-  if (code === 'cart_other_canteen') return i18n.t('cart.otherCanteen')
   return err instanceof Error ? err.message : String(err)
 }
 </script>
@@ -228,10 +219,6 @@ function refusalMessage(err: unknown): string {
               </button>
             </div>
           </div>
-
-          <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {{ error }}
-          </p>
         </div>
 
         <!-- Why it cannot be added, when it cannot -->

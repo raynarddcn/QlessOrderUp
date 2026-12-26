@@ -451,8 +451,8 @@ def group_view(db: Session, group: GroupOrder, viewer: User | None = None) -> di
             owed = 0
             if cart is not None:
                 lines = cart_service.priced_lines(db, cart)
-                owed = sum(line.line_total_twd for line in lines)
-                for line in lines:
+                owed = sum(line.line_total_twd for _, line in lines)
+                for _, line in lines:
                     items.append(
                         {
                             "name_en": line.menu_item.name_en,

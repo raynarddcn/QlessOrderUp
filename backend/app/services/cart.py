@@ -86,9 +86,12 @@ def add_item(
     """Put a dish in the cart.
 
     A cart holds the food of **one stall**: the order is collected at one
-    counter, so mixing stalls in one basket makes a mess of the pickup.
-    A group order is collected at one counter too, so a group cart only
-    takes dishes from that stall.
+    counter, so mixing stalls in one basket makes a mess of the pickup. A
+    group order is collected at one counter too, so a group cart only takes
+    dishes from that stall.
+
+    An **empty** cart never stands in the way: there is nothing in it to
+    conflict with, so it simply follows the new dish.
     """
     item = _menu_item(db, menu_item_id)
     canteen_id = item.stall.canteen_id
@@ -103,21 +106,20 @@ def add_item(
         if cart is None:
             cart = create_cart(db, user, canteen_id, group_id=group_id)
 
-    if cart.canteen_id != canteen_id:
+    # The stalls the cart already holds food from. A cart is one stall:
+    # the food is collected at one counter.
+    cart_stalls = {row.stall_id for row in cart.items}
+    if cart_stalls and item.stall_id not in cart_stalls:
         raise ConflictError(
-            "Your cart already has food from another canteen.",
-            code="cart_other_canteen",
-            details={"cart_canteen_id": cart.canteen_id, "item_canteen_id": canteen_id},
+            "Your cart already has items from other stalls.",
+            code="cart_other_stall",
+            details={"cart_stall_ids": sorted(cart_stalls), "item_stall_id": item.stall_id},
         )
 
-    # One stall per cart.
-    other_stalls = {row.stall_id for row in cart.items} - {item.stall_id}
-    if other_stalls:
-        raise ConflictError(
-            "Your cart already has food from another stall.",
-            code="cart_other_stall",
-            details={"cart_stall_ids": sorted(other_stalls), "item_stall_id": item.stall_id},
-        )
+    if not cart.items:
+        # An empty cart follows the dish that is being added.
+        cart.canteen_id = canteen_id
+        db.commit()
 
     if not item.is_available:
         raise ConflictError("That dish is sold out.")
@@ -240,13 +242,21 @@ def _cart_item(
     return cart_item
 
 
-def priced_lines(db: Session, cart: Cart) -> list[PricedLine]:
-    """Every line of the cart, priced from the database."""
-    lines: list[PricedLine] = []
-    for cart_item in cart.items:
-        item = _menu_item(db, cart_item.menu_item_id)
+def priced_lines(db: Session, cart: Cart) -> list[tuple[CartItem, PricedLine]]:
+    """Every line of the cart, priced from the database.
+
+    A dish the vendor has taken off the menu is dropped from the cart
+    rather than making the whole basket unreadable.
+    """
+    lines: list[tuple[CartItem, PricedLine]] = []
+    for cart_item in list(cart.items):
+        item = db.get(MenuItem, cart_item.menu_item_id)
+        if item is None or item.is_hidden:
+            db.delete(cart_item)
+            continue
         choice_ids = [choice.option_choice_id for choice in cart_item.choices]
-        lines.append(price_line(db, item, cart_item.qty, choice_ids))
+        lines.append((cart_item, price_line(db, item, cart_item.qty, choice_ids)))
+    db.commit()
     return lines
 
 
@@ -267,10 +277,10 @@ def cart_view(db: Session, cart: Cart | None) -> dict:
     from app.models.catalog import Canteen
 
     canteen = db.get(Canteen, cart.canteen_id)
-    lines = priced_lines(db, cart)
+    priced = priced_lines(db, cart)
 
     items = []
-    for cart_item, line in zip(cart.items, lines):
+    for cart_item, line in priced:
         items.append(
             {
                 "id": cart_item.id,
@@ -287,8 +297,8 @@ def cart_view(db: Session, cart: Cart | None) -> dict:
             }
         )
 
-    subtotal = sum(line.unit_price_twd * line.quantity for line in lines)
-    options_total = sum(line.options_total_twd * line.quantity for line in lines)
+    subtotal = sum(line.unit_price_twd * line.quantity for _, line in priced)
+    options_total = sum(line.options_total_twd * line.quantity for _, line in priced)
 
     return {
         "canteen_id": cart.canteen_id,

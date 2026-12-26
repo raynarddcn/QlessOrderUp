@@ -82,7 +82,8 @@ that Google verified it.
    **One stall per cart** — the food is collected at one counter, so if
    you add something from another stall the app refuses and says so near
    the bottom of the screen. Empty the cart first, or order from the other
-   stall another time.
+   stall another time. An empty cart never stands in the way: if you have
+   emptied it, you can order from anywhere.
 5. **Checkout.** Pick a **pickup time** for the stall (only the times the
    stall is open, and full ones are greyed out). Check the total and
    choose how to pay.

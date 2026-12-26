@@ -72,7 +72,7 @@ def create_order(
 
     lines: list[tuple[User, PricedLine]] = []
     for owner, source_cart in sources:
-        for line in cart_service.priced_lines(db, source_cart):
+        for _, line in cart_service.priced_lines(db, source_cart):
             lines.append((owner, line))
     if not lines:
         raise ConflictError("The cart is empty.")
