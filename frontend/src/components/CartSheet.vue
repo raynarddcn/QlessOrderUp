@@ -107,16 +107,22 @@ const grouped = computed(() => {
           </button>
         </div>
 
+        <!-- The row at the bottom: the total and the way to pay, or a
+             word when there is nothing in the basket. -->
         <div
-          v-if="!cart.isEmpty"
           class="flex shrink-0 items-center gap-4 border-t border-ink-100 bg-white px-5 py-4"
         >
-          <div class="min-w-0 shrink-0">
-            <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
-            <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(cart.total) }}</p>
-          </div>
-          <AppButton size="lg" class="min-w-0 flex-1" @click="emit('checkout')">
-            {{ i18n.t('cart.checkout') }}</AppButton>
+          <template v-if="!cart.isEmpty">
+            <div class="min-w-0 shrink-0">
+              <p class="text-xs text-ink-500">{{ i18n.t('common.total') }}</p>
+              <p class="text-lg font-semibold tabular-nums text-ink-900">{{ format(cart.total) }}</p>
+            </div>
+            <AppButton size="lg" class="min-w-0 flex-1" @click="emit('checkout')">
+              {{ i18n.t('cart.checkout') }}</AppButton>
+          </template>
+          <p v-else class="flex-1 text-center text-[15px] text-ink-500">
+            {{ i18n.t('cart.emptyBar') }}
+          </p>
         </div>
       </div>
     </div>

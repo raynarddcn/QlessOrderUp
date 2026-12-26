@@ -61,12 +61,10 @@ async function signOut(): Promise<void> {
 }
 
 const cartLabel = computed(() =>
-  cart.isEmpty
-    ? i18n.t('cart.emptyBar')
-    : i18n.t('cart.bar', {
-        count: cart.itemCount,
-        total: cart.total.toLocaleString('en-US'),
-      }),
+  i18n.t('cart.bar', {
+    count: cart.itemCount,
+    total: cart.total.toLocaleString('en-US'),
+  }),
 )
 </script>
 
@@ -157,7 +155,7 @@ const cartLabel = computed(() =>
 
     <!-- The cart bar, above the tab bar -->
     <div
-      v-if="cartBar"
+      v-if="cartBar && !cart.isEmpty"
       class="fixed inset-x-0 z-40 mx-auto max-w-[960px] px-4"
       :style="{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom))' }"
     >
@@ -167,13 +165,11 @@ const cartLabel = computed(() =>
         @click="emit('openCart')"
       >
         <span class="text-sm font-medium">{{ cartLabel }}</span>
-        <span v-if="!cart.isEmpty" class="text-base font-semibold tabular-nums">
-          NT${{ cart.total.toLocaleString('en-US') }}
-        </span>
+        <span class="text-base font-semibold tabular-nums">NT${{ cart.total.toLocaleString('en-US') }}</span>
       </button>
     </div>
 
     <!-- The tab bar -->
-    <AppTabBar v-if="variant === 'tabs'" />
+    <AppTabBar v-if="variant === 'tabs'" @open-cart="emit('openCart')" />
   </div>
 </template>
